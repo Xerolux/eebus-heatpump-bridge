@@ -47,7 +47,7 @@ func TestLPCNetwork(t *testing.T) {
 	dir := t.TempDir()
 	guard := filepath.Join(dir, "guard.pem")
 	fallback := plant.Watts(4200)
-	cfg := Config{Port: freePort(t), Interfaces: []string{iface}, IdentityFile: filepath.Join(dir, "bridge.pem"), PeerSKI: testSKI(t, guard, "guard"), LPC: &LPCConfig{Nominal: 8000, Failsafe: &fallback, Hold: 2 * time.Hour}}
+	cfg := Config{Port: freePort(t), Interfaces: []string{iface}, IdentityFile: filepath.Join(dir, "bridge.pem"), PeerSKI: testSKI(t, guard, "guard"), LPC: &LPCConfig{Nominal: 8000, Failsafe: &fallback, Hold: 2 * time.Hour, StatusDir: dir}}
 	peer := testSKI(t, cfg.IdentityFile, "bridge")
 	sim := &simulator.Simulator{Power: 6500}
 	logger := slog.Default()
@@ -165,8 +165,26 @@ func startGuard(t *testing.T, guard, peer string, interfaces []string) (func(uc.
 		}
 	}
 	waitUpdate()
-	time.Sleep(time.Second)
-	return send, waitUpdate, guardUC
+	// Receipt of a CS heartbeat only proves one direction. Wait for the CS to
+	// report our heartbeat as well before issuing the first command.
+	path := filepath.Join(filepath.Dir(guard), "lpc-status.json")
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var status lpcStatus
+		if err = json.Unmarshal(raw, &status); err != nil {
+			t.Fatal(err)
+		}
+		if status.Heartbeat != nil && time.Since(*status.Heartbeat) < 10*time.Second {
+			return send, waitUpdate, guardUC
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatal("CS did not report the Energy Guard heartbeat")
+	return nil, nil, nil
 }
 
 // TestHeartbeatLoss uses wall time to cover the actual stack and the one-second
