@@ -297,3 +297,128 @@ def test_safe_readback_policy():
         policy.request(release, 2.7, now)
     with pytest.raises(ValueError, match="manual"):
         policy.request(release, 0, now)
+
+
+def lab_tls(tmp_path):
+    """Trust only a short-lived loopback certificate for this test."""
+    import ipaddress
+    import ssl
+    from datetime import timedelta
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "localhost")])
+    now = datetime.now(UTC)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(minutes=1))
+        .not_valid_after(now + timedelta(minutes=10))
+        .add_extension(
+            x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]),
+            False,
+        )
+        .sign(key, hashes.SHA256())
+    )
+    pem = tmp_path / "temporary.pem"
+    pem.write_bytes(
+        cert.public_bytes(serialization.Encoding.PEM)
+        + key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+    server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server.load_cert_chain(pem)
+    client = ssl.create_default_context(cafile=str(pem))
+    pem.unlink()
+    return server, client
+
+
+async def test_https_control(smoke_hass, smoke_entry, patched_client, fake_client, tmp_path):
+    """Exercise the opt-in HA view, never a production controller or LPC actuator."""
+    from aiohttp import ClientSession, ClientConnectorCertificateError
+
+    h, e = smoke_hass, smoke_entry
+    assert e.entry_id == "idm_smoke_entry" and e.data["host"] == "192.0.2.1"
+    h.auth = await auth_manager_from_config(h, [], [])
+    assert await async_setup_component(h, "http", {"http": {"server_host": ["127.0.0.1"], "ip_ban_enabled": False}})
+    tls, trust = await asyncio.to_thread(lab_tls, tmp_path)
+    nav = Navigator()
+    server = await asyncio.start_server(nav.serve, "127.0.0.1", 0)
+    client = IdmModbusConnectionClient("127.0.0.1", port=server.sockets[0].getsockname()[1])
+    fake_client.read_register.side_effect = client.read_register
+    fake_client.write_register.side_effect = client.write_register
+    fake_client.simulate_write.side_effect = client.simulate_write
+    runner = web.AppRunner(h.http.app)
+
+    async def configure(enabled):
+        mgr = h.config_entries.options
+        menu = await mgr.async_init(e.entry_id)
+        form = await mgr.async_configure(menu["flow_id"], {"next_step_id": "bridge_control"})
+        key = form["description_placeholders"]["control_key"]
+        await mgr.async_configure(
+            form["flow_id"],
+            {
+                "enable": enabled,
+                "client_ip": "127.0.0.1",
+                "limit_w": 3200,
+            },
+        )
+        await h.async_block_till_done()
+        return key
+
+    try:
+        await h.config_entries.async_add(e)
+        await h.async_block_till_done()
+        assert e.state is ConfigEntryState.LOADED
+        await runner.setup()
+        site = web.TCPSite(runner, "127.0.0.1", 0, ssl_context=tls)
+        await site.start()
+        url = f"https://127.0.0.1:{runner.addresses[0][1]}/api/idm_heatpump/bridge/v1/{e.entry_id}/limit"
+        async with ClientSession() as session:
+            with pytest.raises(ClientConnectorCertificateError):
+                await session.get(url)
+
+            async def call(method, headers, expected):
+                async with session.request(method, url, headers=headers, ssl=trust) as r:
+                    assert r.status == expected
+                    if expected == 200:
+                        return await r.json()
+
+            await call("GET", {}, 404)
+            auth = {"X-IDM-Control-Key": await configure(True)}
+            await call("GET", {}, 401)
+            await call("GET", {**auth, "X-Forwarded-For": "127.0.0.1"}, 400)
+            await call("GET", {**auth, "Origin": "https://example.org"}, 403)
+
+            async def command(value):
+                challenge = await call("GET", auth, 200)
+                return {**auth, "X-IDM-Nonce": challenge["nonce"], "X-IDM-Limit-W": value}
+
+            await call("POST", await command("1000"), 400)
+            assert not nav.writes
+            headers = await command("3200")
+            await call("POST", headers, 200)
+            await call("POST", headers, 409)
+            await call("POST", await command("3200"), 200)
+            assert nav.writes == [3.2] and nav.limit == 3.2
+            await asyncio.sleep(5.2)
+            await call("POST", await command("release"), 200)
+            assert nav.writes == [3.2, -1.0] and nav.limit == -1.0
+            await configure(False)
+            await call("GET", auth, 404)
+    finally:
+        await runner.cleanup()
+        await h.config_entries.async_unload(e.entry_id)
+        await h.async_block_till_done()
+        await client.disconnect()
+        server.close()
+        await server.wait_closed()

@@ -31,7 +31,7 @@ func (c controller) snapshot(now time.Time) lpcStatus {
 	if out.LimitActive || c.state == failsafe || c.state == initPhase {
 		out.Ceiling = &c.watts
 	}
-	if !c.lastBeat.IsZero() {
+	if !c.lastBeat.IsZero() && !c.needsHeartbeat {
 		beat := c.lastBeat.UTC()
 		out.Heartbeat = &beat
 	}

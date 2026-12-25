@@ -136,6 +136,7 @@ func startNode(cfg Config, id string, logger *slog.Logger, cem bool, observer pl
 			return nil, err
 		}
 	}
+	handler.control = control
 	node.SetAutoAccept(false)
 	node.UserIsAbleToApproveOrCancelPairingRequests(false)
 	if err := node.LocalDevice().Events().Subscribe(handler); err != nil {
@@ -181,13 +182,19 @@ func startNode(cfg Config, id string, logger *slog.Logger, cem bool, observer pl
 	}, nil
 }
 
-type events struct{ logger *slog.Logger }
+type events struct {
+	logger  *slog.Logger
+	control *lpcServer
+}
 
 func (e events) RemoteServiceConnected(_ api.ServiceInterface, peer shipapi.ServiceIdentity) {
 	e.logger.Info("ship connected", "peer_ski", peer.SKI)
 }
 
 func (e events) RemoteServiceDisconnected(_ api.ServiceInterface, peer shipapi.ServiceIdentity) {
+	if e.control != nil {
+		e.control.disconnected(peer.SKI)
+	}
 	e.logger.Info("ship disconnected", "peer_ski", peer.SKI)
 }
 
