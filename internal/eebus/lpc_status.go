@@ -12,6 +12,11 @@ import (
 
 // A nil ceiling means unrestricted. Zero is an enforceable simulated ceiling.
 type lpcStatus struct {
+	Shadow      bool         `json:"shadow"`
+	SampleAt    *time.Time   `json:"sample_at,omitempty"`
+	Measured    *plant.Watts `json:"measured_w,omitempty"`
+	Comparison  string       `json:"comparison,omitempty"`
+	Excess      *plant.Watts `json:"excess_w,omitempty"`
 	At          time.Time    `json:"observed_at"`
 	Simulated   bool         `json:"simulated"`
 	State       phase        `json:"state"`
@@ -48,4 +53,34 @@ func (v lpcStatus) publish(dir string) error {
 		return err
 	}
 	return os.Rename(file.Name(), filepath.Join(dir, "lpc-status.json"))
+}
+
+// A reading taken before the current command cannot verify its effect.
+func (s *lpcServer) status(now time.Time) lpcStatus {
+	out := s.snapshot(now)
+	if s.shadow == nil {
+		return out
+	}
+	out.Shadow = true
+	out.Comparison = "unavailable"
+	sample := s.shadow.Latest()
+	if sample.ObservedAt.IsZero() || now.Sub(sample.ObservedAt) > time.Minute || sample.ObservedAt.After(now) || sample.ElectricalPower < 0 {
+		return out
+	}
+	out.SampleAt = &sample.ObservedAt
+	out.Measured = &sample.ElectricalPower
+	switch {
+	case out.Ceiling == nil:
+		out.Comparison = "unrestricted"
+	case !sample.ObservedAt.After(s.changed):
+		out.Comparison = "awaiting_sample"
+	default:
+		excess := max(0, sample.ElectricalPower-*out.Ceiling)
+		out.Excess = &excess
+		out.Comparison = "within"
+		if excess > 0 {
+			out.Comparison = "above"
+		}
+	}
+	return out
 }

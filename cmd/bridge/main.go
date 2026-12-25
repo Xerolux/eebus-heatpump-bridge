@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -44,8 +45,8 @@ func readConfig(input io.Reader) (config, error) {
 	if err := decoder.Decode(&extra); err != io.EOF {
 		return cfg, errors.New("expected exactly one YAML document")
 	}
-	if cfg.PlantID == "" || cfg.Mode != "observe_only" || cfg.PollInterval <= 0 {
-		return cfg, errors.New("plant_id, mode observe_only and positive poll_interval are required")
+	if cfg.PlantID == "" || (cfg.Mode != "observe_only" && cfg.Mode != "lpc_shadow") || cfg.PollInterval <= 0 {
+		return cfg, errors.New("plant_id, mode observe_only or lpc_shadow and positive poll_interval are required")
 	}
 	if (cfg.HomeAssistant != nil && (cfg.Simulator.PowerWatts != nil || cfg.IDM != nil)) || (cfg.IDM != nil && cfg.Simulator.PowerWatts != nil) {
 		return cfg, errors.New("configure one observation source")
@@ -59,11 +60,14 @@ func readConfig(input io.Reader) (config, error) {
 			(cfg.Simulator.ShiftWatts == 0) != (cfg.Simulator.StorageQuarters == 0)) {
 		return cfg, errors.New("simulator flexibility requires shift_w within baseline power and storage_quarters between 1 and 96")
 	}
+	if cfg.Mode == "lpc_shadow" && (cfg.IDM == nil || cfg.EEBUS == nil || cfg.EEBUS.LPC == nil || cfg.EEBUS.LPC.StatusDir == "" || cfg.EEBUS.ITPCM != nil || cfg.PollInterval > time.Minute) {
+		return cfg, errors.New("lpc_shadow requires idm_bridge, LPC with status_dir, poll_interval <= 1m and no ITPCM")
+	}
 	if cfg.EEBUS != nil {
 		if err := cfg.EEBUS.Validate(); err != nil {
 			return cfg, err
 		}
-		if cfg.EEBUS.LPC != nil && (cfg.Simulator.PowerWatts == nil || *cfg.Simulator.PowerWatts > cfg.EEBUS.LPC.Nominal-cfg.Simulator.ShiftWatts) {
+		if cfg.Mode != "lpc_shadow" && cfg.EEBUS.LPC != nil && (cfg.Simulator.PowerWatts == nil || *cfg.Simulator.PowerWatts > cfg.EEBUS.LPC.Nominal-cfg.Simulator.ShiftWatts) {
 			return cfg, errors.New("LPC requires a simulator with peak power within nominal_w")
 		}
 	}
@@ -100,6 +104,20 @@ func run(ctx context.Context, path string, once bool, logger *slog.Logger) error
 			Power: *cfg.Simulator.PowerWatts, ShiftWatts: cfg.Simulator.ShiftWatts,
 			StorageQuarters: cfg.Simulator.StorageQuarters,
 		}
+	}
+	if cfg.Mode == "lpc_shadow" {
+		if once {
+			return errors.New("lpc_shadow requires continuous operation")
+		}
+		key, err := os.Stat(cfg.IDM.KeyFile)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(cfg.EEBUS.LPC.StatusDir, "lpc-status.json")
+		if info, err := os.Stat(target); err == nil && os.SameFile(info, key) {
+			return errors.New("LPC status and IDM key must use different files")
+		}
+		observer = &plant.Shadow{Observer: observer}
 	}
 	if cfg.EEBUS != nil && !once {
 		stop, err := eebus.StartWithObserver(*cfg.EEBUS, cfg.PlantID, logger, observer)
