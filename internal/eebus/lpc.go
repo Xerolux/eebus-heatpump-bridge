@@ -21,6 +21,7 @@ import (
 )
 
 type LPCConfig struct {
+	Minimum   plant.Watts   `yaml:"min_w"`
 	StatusDir string        `yaml:"status_dir"`
 	Nominal   plant.Watts   `yaml:"nominal_w"`
 	Failsafe  *plant.Watts  `yaml:"failsafe_w"`
@@ -89,6 +90,7 @@ func (c *controller) accept(now time.Time, req uc.LoadLimit) bool {
 }
 
 type lpcServer struct {
+	held                  plant.Watts
 	writer                plant.LimitWriter
 	owned, fault, closing bool
 	renewAt, validUntil   time.Time
@@ -244,6 +246,7 @@ func (s *lpcServer) event(ski string, _ spine.DeviceRemoteInterface, entity spin
 				reason = "invalid LPC request, missing heartbeat or control unavailable"
 				s.log.Warn("LPC rejected", "counter", id, "reason", reason)
 			}
+			s.log.Info("LPC decision", "accepted", ok, "active", req.IsActive, "watts", req.Value)
 			s.endpoint.ApproveOrDenyConsumptionLimit(id, ok, reason)
 			if ok || s.state != before {
 				s.apply()

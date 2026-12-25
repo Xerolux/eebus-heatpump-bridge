@@ -127,6 +127,7 @@ func run(ctx context.Context, path string, once bool, logger *slog.Logger) error
 		if info, err := os.Stat(target); err == nil && os.SameFile(info, key) {
 			return errors.New("LPC status and IDM key must use different files")
 		}
+		observer.(*homeassistant.Observer).StatusFile = target
 		shadow := &plant.Shadow{Observer: observer}
 		if cfg.Mode == "lpc_control" {
 			writer, err := homeassistant.NewControl(*cfg.IDM, *cfg.Control, observer.(*homeassistant.Observer), cfg.EEBUS.LPC.StatusDir)

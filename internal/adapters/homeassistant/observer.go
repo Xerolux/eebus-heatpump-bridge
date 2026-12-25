@@ -28,6 +28,9 @@ type Config struct {
 }
 
 type IDMConfig struct {
+	Cert    string `yaml:"client_cert_file"`
+	Private string `yaml:"client_key_file"`
+	CA      string `yaml:"ca_file"`
 	URL     string `yaml:"url"`
 	KeyFile string `yaml:"key_file"`
 	EntryID string `yaml:"entry_id"`
@@ -36,10 +39,11 @@ type IDMConfig struct {
 var idmEntryID = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 type Observer struct {
-	keyFile  string
-	client   *http.Client
-	endpoint string
-	token    string
+	StatusFile string
+	keyFile    string
+	client     *http.Client
+	endpoint   string
+	token      string
 }
 
 func New(cfg Config) (*Observer, error) {
@@ -84,9 +88,13 @@ func NewIDM(cfg IDMConfig) (*Observer, error) {
 	if _, err := readKey(cfg.KeyFile); err != nil {
 		return nil, err
 	}
+	security, err := clientTLS(cfg)
+	if err != nil {
+		return nil, err
+	}
 	return &Observer{
 		keyFile:  cfg.KeyFile,
-		client:   &http.Client{Timeout: 4 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		client:   &http.Client{Transport: &http.Transport{TLSClientConfig: security, DisableKeepAlives: cfg.Cert != "", IdleConnTimeout: 30 * time.Second}, Timeout: 4 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		endpoint: base.JoinPath("api", "idm_heatpump", "bridge", "v1", cfg.EntryID, "power").String(),
 	}, nil
 }
@@ -114,6 +122,9 @@ func (o *Observer) ReadState(ctx context.Context) (plant.State, error) {
 		return plant.State{}, errors.New("cannot build Home Assistant request")
 	}
 	if o.keyFile != "" {
+		if data := o.report(); data != "" {
+			req.Header.Set("X-IDM-Status", data)
+		}
 		key, err := readKey(o.keyFile)
 		if err != nil {
 			return plant.State{}, err

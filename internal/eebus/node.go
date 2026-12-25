@@ -50,6 +50,9 @@ func (c Config) Validate() error {
 		}
 	}
 	if c.LPC != nil {
+		if c.LPC.Minimum != 0 && (c.LPC.Minimum < 1000 || c.LPC.Failsafe == nil || c.LPC.Minimum > *c.LPC.Failsafe) {
+			return errors.New("invalid LPC lower bound")
+		}
 		if c.PeerSKI == "" || c.LPC.Nominal < 1 || c.LPC.Nominal > 1000000000 || c.LPC.Failsafe == nil || *c.LPC.Failsafe < 0 || *c.LPC.Failsafe > c.LPC.Nominal || c.LPC.Hold < 2*time.Hour || c.LPC.Hold > 24*time.Hour {
 			return errors.New("LPC requires peer_ski, nominal_w (1..1000000000), failsafe_w (0..nominal_w) and failsafe_duration (2h..24h)")
 		}
