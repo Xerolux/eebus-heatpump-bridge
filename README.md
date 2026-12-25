@@ -95,7 +95,11 @@ Die automatisierten Tests verwenden lokale SPINE-Datensätze, einen simulierten 
 
 Die [Protokollmatrix](docs/protocol-mapping.md) dokumentiert die Normzuordnung und den Implementierungsstand. Die [IDM-Fähigkeitsmatrix](docs/capability-matrix.md) nennt die offenen anlagenspezifischen Nachweise. Der Bedienweg für den lokalen Dienst und der Docker-Build sind vorhanden. Für einen schreibenden IDM-Betrieb fehlen bestätigte Grenzwerte, Ablaufverhalten und eine sichere Rücknahmesemantik. Die Gegenstellenabnahme mit unabhängigem HEMS und die Prüfung der Daten an einer realen IDM-Anlage stehen aus. Die Bridge ist ein Entwicklungsstand.
 
-## IDM-Schlüssel statt Home-Assistant-Token
+## IDM-Schlüssel im Labor
+
+> Die lokale Bridge-Schnittstelle stammt aus [HA-Entwurf #749](https://github.com/Xerolux/idm-heatpump-hass/pull/749). Die stabile HA-Integration 0.38.0 enthält diesen Menüpunkt nicht. Verwende dort [Home Assistant im Beobachtungsmodus](#home-assistant-im-beobachtungsmodus). Ein Fachmanncode oder eine Netzwerk-PIN ersetzt weder den HA-Token noch den iDM-Schlüssel.
+
+Nur für Testinstallationen mit dieser Schnittstelle gilt der folgende Ablauf.
 
 In der IDM-Integration unter **Konfigurieren → Lokale Bridge-Schnittstelle** den angezeigten Schlüssel und die Anlagen-ID übernehmen. Zum Aktivieren oder Ersetzen des Schlüssels das Kontrollkästchen aktivieren und speichern. Zum Widerrufen ohne Häkchen speichern. Pro IDM-Anlage ist ein Schlüssel aktiv.
 
