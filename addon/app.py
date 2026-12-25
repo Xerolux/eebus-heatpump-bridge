@@ -2,6 +2,8 @@
 
 import json
 import live
+import journal
+import sqlite3
 import http.client
 import ssl
 import os
@@ -259,7 +261,16 @@ def history(folder):
 EVENT_LOCK = threading.Lock()
 
 
+def record(folder, kind, data):
+    try:
+        journal.write(folder, kind, data)
+    except (OSError, ValueError, sqlite3.Error):
+        if folder in RUN:
+            RUN[folder]["journal_fault"] = True
+
+
 def event(folder, msg, detail=""):
+    record(folder, msg, detail)
     with EVENT_LOCK:
         save(folder / "events.json", json.dumps((history(folder) + [[int(time.time()), msg, detail]])[-200:]))
 
@@ -318,6 +329,9 @@ def worker(folder, state):
 
 def maintain(folder, state, config, features):
     ha = config["idm_bridge"]
+    for _ in range(10):
+        if state.get("last") or state["stop"].wait(0.5):
+            break
     next_forecast = next_key = 0
     while not state["stop"].is_set():
         now = time.monotonic()
@@ -335,11 +349,15 @@ def maintain(folder, state, config, features):
                 result = live.forecast(folder, ha)
                 if features.get("forecast") is not True:
                     continue
+                result["watts"] = state.get("watts") if time.time() - state.get("last", 0) < 30 else None
+                record(folder, "forecast", result)
                 state["assessment"] = result
                 event(folder, "Live forecast", [result["window"], result["info"]])
             except (ValueError, TypeError, KeyError, OverflowError, OSError, http.client.HTTPException):
                 state["assessment"] = None
-                event(folder, "Live forecast unavailable")
+                if features.get("forecast") is True:
+                    record(folder, "unavailable", {})
+                    event(folder, "Live forecast unavailable")
         state["stop"].wait(30)
 
 
@@ -409,6 +427,7 @@ def overview():
                 watts=state.get("watts") if state.get("source") and time.time() - state.get("last", 0) < 30 else None,
                 features=state.get("features", {}),
                 assessment=state.get("assessment"),
+                journal_fault=state.get("journal_fault", False),
                 ski=state.get("ski"),
                 peers=[k for k, t in state.get("peers", {}).copy().items() if time.time() - t < 300],
                 ca=ca.read_text() if ca.exists() else "",
@@ -458,6 +477,11 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError
             data = json.loads(self.rfile.read(n))
             with LOCK:
+                if self.path == "/journal":
+                    try:
+                        return self.send(json.dumps(journal.read(directory(data["name"]))))
+                    except (OSError, sqlite3.Error):
+                        return self.send_error(503)
                 if self.path == "/plan":
                     return self.send(json.dumps(plan(data)))
                 if self.path == "/setup":
@@ -495,6 +519,11 @@ def renew():
     while True:
         time.sleep(3600)
         with LOCK:
+            for db in ROOT.glob("*/journal.db"):
+                try:
+                    journal.prune(db.parent)
+                except (OSError, sqlite3.Error):
+                    continue
             for folder in RUN:
                 try:
                     rotate(folder)
@@ -506,6 +535,21 @@ def main():
     os.umask(0o077)
     ROOT.mkdir(exist_ok=True)
     http = ThreadingHTTPServer(("0.0.0.0", 8099), Handler)
+    for old in ROOT.glob("*/events.json"):
+        folder = old.parent
+        if not (folder / "journal.db").exists():
+            for ts, kind, detail in history(folder):
+                try:
+                    if kind == "Live forecast":
+                        journal.write(
+                            folder, "forecast", {"window": detail[0], "info": detail[1], "legacy": True}, now=ts
+                        )
+                    elif kind == "Live forecast unavailable":
+                        journal.write(folder, "unavailable", {}, now=ts)
+                    else:
+                        journal.write(folder, kind, detail, now=ts)
+                except (ValueError, IndexError, OSError, sqlite3.Error):
+                    continue
     for config in ROOT.glob("*/config.json"):
         if json.loads(config.read_text())["mode"] == "lpc_control":
             stop(config.parent, True)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.5 · 2026-12-25 · Observation journal
+
+- Review 14 days of local weather windows, readings, missing inputs and reasons by day and hour. Separate simulated decisions from confirmed LPC commands and renewals. No forecast actuation. Existing consent stays unchanged.
+- Import the limited earlier history where available. Missing readings are never reconstructed.
+
 ## 0.0.4 · 2026-12-25 · Experimental read-only forecast
 
 - Keep forecasts disabled by default. Explicit consent in both products is required. Predictions may be incorrect. Only log estimates, never change setpoints. Support same-host read-only use without pairing.

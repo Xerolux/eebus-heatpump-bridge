@@ -1,4 +1,4 @@
-# EEBUS Heat Pump Bridge · 0.0.4
+# EEBUS Heat Pump Bridge · 0.0.5
 
 ## Live-Prognose · standardmäßig aus
 
@@ -30,3 +30,10 @@ Laborversion für Home Assistant mit Supervisor. Für amd64 und aarch64. Nur im 
 Die Weboberfläche vergleicht zwei manuell befüllte Stundenfenster. Sie berücksichtigt Tarif, PV, verfügbare Batterie, Hauslast, AC THOR, Wärmebedarf und Speicher, Außen- und Frostgrenze, Warmwasser, Verdichterzeiten, bivalente Stufe und LPC. Sie nimmt gleiche elektrische Last in beiden Fenstern an und berechnet nur Bezugskosten. Keine automatische Vorwärmung oder Steuerung des AC THOR. Bei Störung, Abtauung oder Mindestzeit wird keine Verschiebung empfohlen.
 
 Der Vergleich verwendet die gemeldete WP-Leistung. Der bivalente Heizstab braucht eine eigene Funktionsprüfung mit Gesamtzähler. Der unabhängige AC THOR gehört nicht zum iDM-Regelpfad. Es gibt keine Bestätigung für den Betrieb mit einer Netzbetreiber-Steuerbox.
+
+
+## 14 Tage im Rückblick
+
+Über „14 Tage · Prognose und tatsächliche Eingriffe“ in der Anlagenkarte einen Tag auswählen. Die Stundenleiste zeigt vollständige, lückenhafte und fehlende Berechnungen. Einträge aufklappen, um Messwerte, Wetterfenster, Tarifverfügbarkeit und die Begründung zu sehen. Wetterfenster sind Modellschätzungen. Aus fehlenden Daten lassen sich weder Stillstand noch Einsparungen ableiten.
+
+Die reine Prognose löst keine Befehle aus. Eine angenommene LPC-Anfrage kann auch eine Simulation sein. Separat bestätigte Begrenzungen, Verlängerungen und Freigaben werden deshalb einzeln gezählt. Der Bericht erfasst keine fremden Automationen oder Eingriffe am Regler. Die Anzeige nutzt die Zeitzone des Browsers. Bis zu 30.000 Einträge je Anlage bleiben höchstens 14 Tage im sichtbaren Journal. Die letzten 200 Betriebsereignisse existieren zusätzlich im lokalen Verlauf. Sicherungen vertraulich behandeln.

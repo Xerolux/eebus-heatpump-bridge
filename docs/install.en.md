@@ -2,14 +2,14 @@
 
 [Experimental LPC for isolated simulations](lpc.md) · [Security](../SECURITY.md)
 
-## Linux preview 0.0.4
+## Linux preview 0.0.5
 
-Download the [release archive and SHA256SUMS](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.4). Pick amd64 for x86-64 or arm64 for AArch64. Check the archive in its download directory before extracting. Substitute arm64 below as needed.
+Download the [release archive and SHA256SUMS](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.5). Pick amd64 for x86-64 or arm64 for AArch64. Check the archive in its download directory before extracting. Substitute arm64 below as needed.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf eebus-heatpump-bridge-0.0.4-linux-amd64.tar.gz
-cd eebus-heatpump-bridge-0.0.4-linux-amd64
+tar -xzf eebus-heatpump-bridge-0.0.5-linux-amd64.tar.gz
+cd eebus-heatpump-bridge-0.0.5-linux-amd64
 ./bridge -config config.example.yaml -once
 ```
 
@@ -56,3 +56,8 @@ Add this repository to the Home Assistant app store, install the bridge and open
 ## Experimental read-only forecast
 
 Off by default. Early predictions can be wrong. Enable the selected sources in IDM Heatpump 0.40.1 and explicitly acknowledge the warning in the observation wizard by typing PROGNOSE. The app records a weather window every 15 minutes. It cannot issue a forecast-based setpoint or LPC command. Disable it in the plant card and revoke source sharing in HA. Plain HTTP is restricted to the exact same-host read origin http://127.0.0.1:8123 in the application. Enable rotation on both sides to replace dedicated keys after 30 days. Control rotation requires mutual TLS and an idle lease.
+
+
+## Observation journal
+
+Open the plant card to inspect the last 14 days. The local journal keeps up to 30,000 observations and protocol events per plant. Choose a day and filter by forecast, command or missing data. Forecasts never actuate. A protocol decision may be simulated. Only confirmed leases count as separate LPC commands. Renewals do not count as new acquisitions. Missing data, unrelated automation and physical power savings cannot be inferred. Times use the browser time zone. Protect app backups.

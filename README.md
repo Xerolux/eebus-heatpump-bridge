@@ -19,16 +19,16 @@ Die aktuelle Version startet im Beobachtungsmodus mit einem Simulator. Sie erfas
 
 Im App-Store das Repository `https://github.com/Xerolux/eebus-heatpump-bridge` hinzufügen. [Einrichtung, Zertifikate und Testbetrieb](addon/DOCS.md). Die Suche schreibt keine Register. Jede Anlage braucht einen eigenen SHIP-Port und eine separat bestätigte Gegenstelle. Nach einem Neustart die experimentelle Steuerung bewusst neu einrichten.
 
-## 0.0.4 · Vorabversion für das Labor
+## 0.0.5 · Vorabversion für das Labor
 
-[Download und Prüfsummen](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.4) · [Projektseite](https://xerolux.github.io/eebus-heatpump-bridge/) · [Änderungen](CHANGELOG.md)
+[Download und Prüfsummen](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.5) · [Projektseite](https://xerolux.github.io/eebus-heatpump-bridge/) · [Änderungen](CHANGELOG.md)
 
 Für Linux x86-64 das Paket `amd64`, für 64-Bit-ARM das Paket `arm64` und jeweils `SHA256SUMS` herunterladen. Im Downloadverzeichnis ausführen, bei ARM64 den Namen anpassen.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf eebus-heatpump-bridge-0.0.4-linux-amd64.tar.gz
-cd eebus-heatpump-bridge-0.0.4-linux-amd64
+tar -xzf eebus-heatpump-bridge-0.0.5-linux-amd64.tar.gz
+cd eebus-heatpump-bridge-0.0.5-linux-amd64
 ./bridge -config config.example.yaml -once
 ```
 
@@ -142,3 +142,10 @@ go run ./cmd/itpcm-test-hems -identity .local/test-hems.pem -bridge-ski BRIDGE_S
 ```
 
 Beide Prozesse können mit `eebus.interfaces` bzw. `-interface` dieselbe Multicast-Schnittstelle verwenden. Das Test-HEMS verwendet den gleichen Enbility-Stack wie die Bridge. Der Test belegt den Nachrichtenaustausch auf dem Netzwerk mit dieser Gegenstelle. Die Abnahme mit einem anderen SHIP/SPINE-Stack steht aus.
+
+
+## 14 Tage im Rückblick
+
+Über „14 Tage · Prognose und tatsächliche Eingriffe“ in der Anlagenkarte einen Tag auswählen. Die Stundenleiste zeigt vollständige, lückenhafte und fehlende Berechnungen. Einträge aufklappen, um Messwerte, Wetterfenster, Tarifverfügbarkeit und die Begründung zu sehen. Wetterfenster sind Modellschätzungen. Aus fehlenden Daten lassen sich weder Stillstand noch Einsparungen ableiten.
+
+Die reine Prognose löst keine Befehle aus. Eine angenommene LPC-Anfrage kann auch eine Simulation sein. Separat bestätigte Begrenzungen, Verlängerungen und Freigaben werden deshalb einzeln gezählt. Der Bericht erfasst keine fremden Automationen oder Eingriffe am Regler. Die Anzeige nutzt die Zeitzone des Browsers. Bis zu 30.000 Einträge je Anlage bleiben höchstens 14 Tage im sichtbaren Journal. Die letzten 200 Betriebsereignisse existieren zusätzlich im lokalen Verlauf. Sicherungen vertraulich behandeln.
