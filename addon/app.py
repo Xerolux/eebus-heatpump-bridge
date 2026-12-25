@@ -1,6 +1,7 @@
 """Private Supervisor ingress dashboard. No Home Assistant token required."""
 
 import json
+import live
 import http.client
 import ssl
 import os
@@ -118,14 +119,13 @@ def directory(name):
 
 
 def preflight(folder, data):
-    origin = urlsplit(data["origin"])
     ca = data.get("ca", "").strip()
     ctx = ssl.create_default_context(cadata=ca or None)
     if data.get("mtls"):
         ctx.load_cert_chain(folder / "identity.pem")
 
     def check(endpoint, header, key):
-        conn = http.client.HTTPSConnection(origin.hostname, origin.port or 443, context=ctx, timeout=4)
+        conn = live.connection(data["origin"], ctx)
         try:
             conn.request("GET", f"/api/idm_heatpump/bridge/v1/{data['entry']}/{endpoint}", headers={header: key})
             response = conn.getresponse()
@@ -174,15 +174,21 @@ def configure(data):
         bus["interfaces"] = [interface]
     config = {"plant_id": folder.name, "mode": "observe_only", "poll_interval": "5s", "eebus": bus}
     files = {}
+    local = data["mode"] == "idm_read"
+    features = {"forecast": data.get("live") == "on", "rotation": data.get("rotation") == "on"}
+    if features["forecast"] and (data.get("ack") != "PROGNOSE" or data["mode"] not in ("idm_read", "lpc_shadow")):
+        raise ValueError
+    if features["rotation"] and (data["mode"] == "discover" or (data["origin"] != live.LOCAL and not data.get("mtls"))):
+        raise ValueError
     if data["mode"] == "discover":
         config["simulator"] = {"electrical_power_w": 0}
     else:
         mode = data["mode"]
-        if mode not in ("lpc_shadow", "lpc_control"):
+        if mode not in ("idm_read", "lpc_shadow", "lpc_control"):
             raise ValueError
         url = urlsplit(data["origin"])
         if (
-            url.scheme != "https"
+            (url.scheme != "https" and not (local and data["origin"] == live.LOCAL and not data.get("mtls")))
             or not url.hostname
             or url.username is not None
             or url.query
@@ -190,24 +196,27 @@ def configure(data):
             or url.path not in ("", "/")
         ):
             raise ValueError
-        if not re.fullmatch("[a-zA-Z0-9_-]{1,80}", data["entry"]) or not re.fullmatch(SKI, data["peer"]):
+        if not re.fullmatch("[a-zA-Z0-9_-]{1,80}", data["entry"]) or (
+            not local and not re.fullmatch(SKI, data["peer"])
+        ):
             raise ValueError
         if not re.fullmatch("[a-zA-Z0-9_-]{43}", data["read"]):
             raise ValueError
-        limit, minimum, nominal = map(int, (data["max"], data["min"], data["nominal"]))
-        if not 1000 <= limit <= min(20000, nominal) or (minimum and not 1000 <= minimum <= limit):
-            raise ValueError
-        bus.update(
-            peer_ski=data["peer"],
-            lpc=dict(
-                status_dir=str(folder / "status"),
-                nominal_w=nominal,
-                min_w=minimum,
-                failsafe_w=limit,
-                failsafe_duration="2h",
-            ),
-        )
-        config["mode"] = mode
+        if not local:
+            limit, minimum, nominal = map(int, (data["max"], data["min"], data["nominal"]))
+            if not 1000 <= limit <= min(20000, nominal) or (minimum and not 1000 <= minimum <= limit):
+                raise ValueError
+            bus.update(
+                peer_ski=data["peer"],
+                lpc=dict(
+                    status_dir=str(folder / "status"),
+                    nominal_w=nominal,
+                    min_w=minimum,
+                    failsafe_w=limit,
+                    failsafe_duration="2h",
+                ),
+            )
+            config["mode"] = mode
         ha = config["idm_bridge"] = dict(url=data["origin"], entry_id=data["entry"], key_file=str(folder / "read.key"))
         files["read.key"] = data["read"]
         if data.get("ca", "").strip():
@@ -237,6 +246,7 @@ def configure(data):
         preflight(folder, data)
     for name, value in files.items():
         save(folder / name, value)
+    save(folder / "features.json", json.dumps(features))
     save(folder / "config.json", json.dumps(config))
     launch(folder)
 
@@ -246,8 +256,12 @@ def history(folder):
     return json.loads(path.read_text()) if path.exists() else []
 
 
+EVENT_LOCK = threading.Lock()
+
+
 def event(folder, msg, detail=""):
-    save(folder / "events.json", json.dumps((history(folder) + [[int(time.time()), msg, detail]])[-200:]))
+    with EVENT_LOCK:
+        save(folder / "events.json", json.dumps((history(folder) + [[int(time.time()), msg, detail]])[-200:]))
 
 
 def worker(folder, state):
@@ -287,6 +301,7 @@ def worker(folder, state):
                 event(folder, msg, [row.get("state"), row.get("cap_w")])
             elif msg == "plant observation":
                 state["last"] = int(time.time())
+                state["watts"] = row.get("electrical_power_w")
             elif row.get("level") == "ERROR":
                 event(folder, "Bridge error • check locally")
         child.wait()
@@ -301,11 +316,46 @@ def worker(folder, state):
         backoff = min(120, backoff * 2)
 
 
+def maintain(folder, state, config, features):
+    ha = config["idm_bridge"]
+    next_forecast = next_key = 0
+    while not state["stop"].is_set():
+        now = time.monotonic()
+        if features.get("rotation") is True and now >= next_key:
+            next_key = now + 3600
+            for control in [False, True] if config["mode"] == "lpc_control" else [False]:
+                try:
+                    if live.renew_key(folder, ha, control):
+                        event(folder, "Control key renewed" if control else "Read key renewed")
+                except (ValueError, OSError, http.client.HTTPException):
+                    event(folder, "Key renewal deferred • inspect permission and lease")
+        if features.get("forecast") is True and now >= next_forecast and not state["stop"].is_set():
+            next_forecast = now + 900
+            try:
+                result = live.forecast(folder, ha)
+                if features.get("forecast") is not True:
+                    continue
+                state["assessment"] = result
+                event(folder, "Live forecast", [result["window"], result["info"]])
+            except (ValueError, TypeError, KeyError, OverflowError, OSError, http.client.HTTPException):
+                state["assessment"] = None
+                event(folder, "Live forecast unavailable")
+        state["stop"].wait(30)
+
+
 def launch(folder):
     mode = json.loads((folder / "config.json").read_text())["mode"]
     state = RUN[folder] = dict(mode=mode, stop=threading.Event(), peers={}, connected=False)
     state["thread"] = threading.Thread(target=worker, args=(folder, state), daemon=True)
     state["thread"].start()
+    config = json.loads((folder / "config.json").read_text())
+    path = folder / "features.json"
+    features = json.loads(path.read_text()) if path.exists() else {}
+    state["features"] = features
+    state["source"] = "idm_bridge" in config
+    if state["source"] and any(features.values()):
+        state["task"] = threading.Thread(target=maintain, args=(folder, state, config, features), daemon=True)
+        state["task"].start()
 
 
 def stop(folder, forget=False):
@@ -318,9 +368,21 @@ def stop(folder, forget=False):
         state["thread"].join(timeout=12)
         if state["thread"].is_alive():
             raise ValueError
+        if "task" in state:
+            state["task"].join(timeout=32)
+            if state["task"].is_alive():
+                raise ValueError
         RUN.pop(folder)
     if forget:
-        for path in ("config.json", "read.key", "control.key", "status/lpc-status.json"):
+        for path in (
+            "config.json",
+            "features.json",
+            "read.pending",
+            "control.pending",
+            "read.key",
+            "control.key",
+            "status/lpc-status.json",
+        ):
             (folder / path).unlink(missing_ok=True)
         event(folder, "Stopped • verify release locally")
 
@@ -343,6 +405,10 @@ def overview():
                 connected=state.get("connected", False),
                 running=bool(state and state["thread"].is_alive()),
                 last=state.get("last"),
+                source=state.get("source", False),
+                watts=state.get("watts") if state.get("source") and time.time() - state.get("last", 0) < 30 else None,
+                features=state.get("features", {}),
+                assessment=state.get("assessment"),
                 ski=state.get("ski"),
                 peers=[k for k, t in state.get("peers", {}).copy().items() if time.time() - t < 300],
                 ca=ca.read_text() if ca.exists() else "",
@@ -396,6 +462,20 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(json.dumps(plan(data)))
                 if self.path == "/setup":
                     configure(data)
+                elif self.path == "/forecast-off":
+                    folder = directory(data["name"])
+                    state = RUN[folder]
+                    state["features"]["forecast"] = False
+                    save(folder / "features.json", json.dumps(state["features"]))
+                    state.pop("assessment", None)
+                    event(folder, "Live forecast disabled")
+                elif self.path == "/rotate":
+                    folder = directory(data["name"])
+                    state = RUN[folder]
+                    if state["mode"] != "observe_only" or not state["source"] or not state["features"].get("rotation"):
+                        raise ValueError
+                    live.renew_key(folder, json.loads((folder / "config.json").read_text())["idm_bridge"], force=True)
+                    event(folder, "Read key renewed")
                 elif self.path == "/stop":
                     stop(directory(data["name"]), True)
                 elif self.path == "/reset":
