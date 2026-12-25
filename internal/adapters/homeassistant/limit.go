@@ -3,7 +3,6 @@ package homeassistant
 import (
 	"context"
 	"crypto/rand"
-	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
@@ -54,7 +53,10 @@ func NewControl(cfg IDMConfig, control ControlConfig, observer *Observer, status
 	if !control.Enabled || err != nil || base.Scheme != "https" || base.Hostname() == "" || base.User != nil || base.RawQuery != "" || base.Fragment != "" || (base.Path != "" && base.Path != "/") || !idmEntryID.MatchString(cfg.EntryID) {
 		return nil, errors.New("experimental control requires explicit consent and direct HTTPS origin")
 	}
-	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12}
+	tlsConfig, err := clientTLS(cfg)
+	if err != nil {
+		return nil, err
+	}
 	if control.CAFile != "" {
 		pem, err := os.ReadFile(control.CAFile)
 		roots := x509.NewCertPool()
@@ -73,7 +75,7 @@ func NewControl(cfg IDMConfig, control ControlConfig, observer *Observer, status
 			return nil, errors.New("keep keys outside the status directory")
 		}
 	}
-	transport := &http.Transport{TLSClientConfig: tlsConfig, IdleConnTimeout: 30 * time.Second}
+	transport := &http.Transport{TLSClientConfig: tlsConfig, DisableKeepAlives: cfg.Cert != "", IdleConnTimeout: 30 * time.Second}
 	client := &http.Client{Transport: transport, Timeout: 3 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	c := &LimitClient{config: control, readFile: cfg.KeyFile, endpoint: base.JoinPath("api", "idm_heatpump", "bridge", "v1", cfg.EntryID, "limit").String(), client: client}
 	if _, err := c.credential(); err != nil {
@@ -137,13 +139,14 @@ func (c *LimitClient) Command(operation string, watts plant.Watts) error {
 		return nil
 	}
 	var challenge struct {
+		Minimum  plant.Watts `json:"min_limit_w"`
 		Protocol int         `json:"lease_protocol"`
 		Nonce    string      `json:"nonce"`
 		Watts    plant.Watts `json:"limit_w"`
 		Seconds  int         `json:"lease_seconds"`
 		Pending  *bool       `json:"release_pending"`
 	}
-	if send("GET", "", &challenge) != nil || challenge.Protocol != 1 || len(challenge.Nonce) != 43 || !idmEntryID.MatchString(challenge.Nonce) || challenge.Seconds != 300 || challenge.Pending == nil || (*challenge.Pending && operation != "release") || challenge.Watts != watts {
+	if send("GET", "", &challenge) != nil || challenge.Protocol != 1 || len(challenge.Nonce) != 43 || !idmEntryID.MatchString(challenge.Nonce) || challenge.Seconds != 300 || challenge.Pending == nil || (*challenge.Pending && operation != "release") || (challenge.Watts != watts && (challenge.Minimum < 1000 || watts < challenge.Minimum || watts > challenge.Watts || challenge.Watts > 20000)) {
 		return errControl
 	}
 	var result struct {

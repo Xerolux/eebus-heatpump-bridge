@@ -70,6 +70,8 @@ func (s *lpcServer) status(now time.Time) lpcStatus {
 			out.Physical = "unconfirmed"
 		case s.owned:
 			out.Physical = "lease_confirmed"
+			held := s.held
+			out.Ceiling = &held
 		default:
 			out.Physical = "idle"
 		}

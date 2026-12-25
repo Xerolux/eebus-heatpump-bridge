@@ -25,13 +25,18 @@ func (s *lpcServer) request(now time.Time, req uc.LoadLimit) bool {
 			return false
 		}
 		if req.IsActive {
-			if next.watts != *s.cfg.Failsafe || (req.Duration > 0 && req.Duration < 10*time.Second) || !s.fresh(now) {
+			minW := s.cfg.Minimum
+			if minW == 0 {
+				minW = *s.cfg.Failsafe
+			}
+			if next.watts < minW || next.watts > *s.cfg.Failsafe || (s.owned && next.watts != s.held) || (req.Duration > 0 && req.Duration < 10*time.Second) || !s.fresh(now) {
 				return false
 			}
 			op := "acquire"
 			if s.owned {
 				op = "renew"
 			}
+			s.held = next.watts
 			if !s.command(op, now) {
 				return false
 			}
@@ -44,11 +49,12 @@ func (s *lpcServer) request(now time.Time, req uc.LoadLimit) bool {
 }
 
 func (s *lpcServer) command(op string, now time.Time) bool {
-	if err := s.writer.Command(op, *s.cfg.Failsafe); err != nil {
+	if err := s.writer.Command(op, s.held); err != nil {
 		s.fault = true
 		s.log.Error("automatic control blocked until restart; verify register 4108 locally", "operation", op)
 		return false
 	}
+	s.log.Info("lease confirmed", "operation", op, "watts", s.held)
 	s.owned = op != "release"
 	s.validUntil = now.Add(5 * time.Minute)
 	s.renewAt = now.Add(time.Minute)

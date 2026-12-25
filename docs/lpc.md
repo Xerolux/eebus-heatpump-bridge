@@ -35,7 +35,7 @@ eebus:
     status_dir: .local/status
 ```
 
-Only the exact whole-watt ceiling agreed by HA and `failsafe_w` is accepted (1000–20000 W and at most nominal power). Zero, different wattages and positive durations below ten seconds are rejected. An inactive command releases the bridge lease. ITPCM and one-shot operation are excluded. Startup alone never writes. A fresh power observation and heartbeat are required before acquisition. HA uses a five-minute lease and verifies the register. A positive response confirms register readback only. Check actual power separately.
+By default only the exact whole-watt ceiling agreed by HA and `failsafe_w` is accepted (1000–20000 W and at most nominal power). In 0.0.3 set `eebus.lpc.min_w` and the HA 0.40.0 minimum to the same value to permit a range on acquisition. The maximum remains `failsafe_w`. Release before changing a held value. Heartbeat loss retains the stricter owned value until release. Zero, out-of-range wattages and positive durations below ten seconds are rejected. An inactive command releases the bridge lease. ITPCM and one-shot operation are excluded. Startup alone never writes. A fresh power observation and heartbeat are required before acquisition. HA uses a five-minute lease and verifies the register. A positive response confirms register readback only. Check actual power separately.
 
 The bridge renews every minute with fresh observations. Losing heartbeat during a limit retains that same ceiling through the configured failsafe period, subject to HA connectivity and observations. Without fresh samples it withholds renewal. Expiry, explicit release and orderly shutdown attempt release of the owned lease. With an uncertain HA result the bridge blocks further commands until inspection and restart. A failed connection may leave the limit active. HA attempts release when renewal stops. **Verify 4108 locally** before restart, rollback or removal. To intervene stop the bridge and revoke control in HA.
 
@@ -132,3 +132,9 @@ The [isolated HA test](../lab/README.md) separately exercises the number service
 - The configuration has a single trusted peer. Both test peers use Enbility. Independent controller interoperability, physical enforcement including auxiliary heaters, measurement verification, durable audit and regulatory acceptance remain open. Ordinary observation rejects LPC. The optional shadow mode below only compares samples. Only the separate control mode requests a write via Home Assistant.
 
 See [EEBUS LPC v1.0.0, sections 2.3 and 3](https://www.eebus.org/wp-content/uploads/2023/04/EEBus_UC_TS_LimitationOfPowerConsumption_V1.0.0_public.pdf) and [the Bundesnetzagentur determination, Annex 1](https://www.bundesnetzagentur.de/DE/Beschlusskammern/1_GZ/BK6-GZ/2022/BK6-22-300/Beschluss/BK6-22-300_Beschluss_Anlage1.pdf?__blob=publicationFile&v=1).
+
+## Mutual TLS and reporting
+
+Set `idm_bridge.client_cert_file`, `idm_bridge.client_key_file` (0600) and optionally `idm_bridge.ca_file` for a dedicated client-certificate listener. Point the origin at its port. Use a dedicated client CA per installation. The transport reloads the pair on new connections. The Supervisor application renews its own 30-day client certificate in the last week. Rotate long-lived API keys in the integration and reconfigure the client. Never use a technician code.
+
+A bounded X-IDM-Status header carries the local timestamp, state, heartbeat timestamp, effective ceiling and comparison with each power read. It has no write authority. The integration displays this untrusted report only with diagnostics enabled.

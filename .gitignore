@@ -1,6 +1,7 @@
 /.local/
 /.codex-attachments/
 config.yaml
+!addon/config.yaml
 *.pem
 *.key
 *.jsonl
