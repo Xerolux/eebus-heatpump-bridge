@@ -7,3 +7,6 @@ config.yaml
 .env
 /bridge
 *.exe
+/ha-lab/
+__pycache__/
+.pytest_cache/

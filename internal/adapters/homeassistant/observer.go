@@ -36,7 +36,7 @@ type IDMConfig struct {
 var idmEntryID = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 type Observer struct {
-	idm      bool
+	keyFile  string
 	client   *http.Client
 	endpoint string
 	token    string
@@ -81,23 +81,27 @@ func NewIDM(cfg IDMConfig) (*Observer, error) {
 	if !idmEntryID.MatchString(cfg.EntryID) || cfg.KeyFile == "" {
 		return nil, errors.New("idm_bridge requires entry_id and key_file")
 	}
-	secret, err := os.ReadFile(cfg.KeyFile)
+	if _, err := readKey(cfg.KeyFile); err != nil {
+		return nil, err
+	}
+	return &Observer{
+		keyFile:  cfg.KeyFile,
+		client:   &http.Client{Timeout: 4 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		endpoint: base.JoinPath("api", "idm_heatpump", "bridge", "v1", cfg.EntryID, "power").String(),
+	}, nil
+}
+
+// Reopen the file on every request to pick up atomic key rotations.
+func readKey(path string) (string, error) {
+	secret, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("read IDM bridge key file: %w", err)
+		return "", errors.New("IDM bridge key file unavailable")
 	}
 	key := strings.TrimSpace(string(secret))
 	if len(key) != 43 || !idmEntryID.MatchString(key) {
-		return nil, errors.New("invalid IDM bridge key")
+		return "", errors.New("invalid IDM bridge key")
 	}
-	return &Observer{
-		idm: true,
-		client: &http.Client{
-			Timeout:       4 * time.Second,
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		},
-		endpoint: base.JoinPath("api", "idm_heatpump", "bridge", "v1", cfg.EntryID, "power").String(),
-		token:    key,
-	}, nil
+	return key, nil
 }
 
 func (o *Observer) Capabilities(ctx context.Context) (plant.Capabilities, error) {
@@ -109,8 +113,12 @@ func (o *Observer) ReadState(ctx context.Context) (plant.State, error) {
 	if err != nil {
 		return plant.State{}, errors.New("cannot build Home Assistant request")
 	}
-	if o.idm {
-		req.Header.Set("X-IDM-Bridge-Key", o.token)
+	if o.keyFile != "" {
+		key, err := readKey(o.keyFile)
+		if err != nil {
+			return plant.State{}, err
+		}
+		req.Header.Set("X-IDM-Bridge-Key", key)
 	} else {
 		req.Header.Set("Authorization", "Bearer "+o.token)
 	}
@@ -122,13 +130,13 @@ func (o *Observer) ReadState(ctx context.Context) (plant.State, error) {
 	if resp.StatusCode != http.StatusOK {
 		return plant.State{}, fmt.Errorf("Home Assistant returned HTTP %d", resp.StatusCode)
 	}
-	if o.idm {
+	if o.keyFile != "" {
 		var data struct {
 			Power      *plant.Watts `json:"electrical_power_w"`
 			ObservedAt time.Time    `json:"observed_at"`
 		}
 		if err := json.NewDecoder(io.LimitReader(resp.Body, 16*1024)).Decode(&data); err != nil ||
-			data.Power == nil || *data.Power < 0 || data.ObservedAt.IsZero() {
+			data.Power == nil || *data.Power < 0 || data.ObservedAt.IsZero() || time.Since(data.ObservedAt) > time.Minute || time.Until(data.ObservedAt) > 5*time.Second {
 			return plant.State{}, errors.New("invalid IDM observation")
 		}
 		return plant.State{ElectricalPower: *data.Power, ObservedAt: data.ObservedAt.UTC()}, nil

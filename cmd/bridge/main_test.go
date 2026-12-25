@@ -66,3 +66,24 @@ eebus:
 		}
 	}
 }
+
+func TestShadowRequiresExplicitIsolation(t *testing.T) {
+	const input = `plant_id: demo
+mode: lpc_shadow
+poll_interval: 1s
+idm_bridge: {url: "https://example.invalid", key_file: .local/key, entry_id: lab}
+eebus:
+  port: 4712
+  identity_file: .local/ship.pem
+  peer_ski: "0123456789abcdef0123456789abcdef01234567"
+  lpc: {nominal_w: 8000, failsafe_w: 4200, failsafe_duration: 2h, status_dir: .local/status}
+`
+	if _, err := readConfig(strings.NewReader(input)); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{strings.Replace(input, "lpc_shadow", "observe_only", 1), strings.Replace(input, ", status_dir: .local/status", "", 1), input + "  itpcm: {}\n", strings.Replace(input, "1s", "61s", 1)} {
+		if _, err := readConfig(strings.NewReader(bad)); err == nil {
+			t.Fatal("accepted invalid shadow settings")
+		}
+	}
+}
