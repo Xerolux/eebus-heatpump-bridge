@@ -1,4 +1,10 @@
-# EEBUS Heat Pump Bridge · 0.0.7
+# EEBUS Heat Pump Bridge · 0.0.8
+
+## Was zeigt die Übersicht?
+
+Oben stehen die elektrische Leistung, der Zeitpunkt und die Betriebsart. Im lokalen Lesemodus ist keine SHIP-Verbindung nötig. Erst mit zwei frischen Messungen erscheint die Leistungskurve. Sie zeigt bis zu zehn Minuten aus dem geöffneten Browser. Beim Neuladen beginnt sie von vorn. Eine Datenlücke ist kein Messwert von 0 W.
+
+Unter **Signale und Eingriffe → 14 Tage ansehen** stehen Anfragen, Begrenzungen, Verlängerungen und Freigaben. Der Beobachtungsmodus simuliert Grenzen. Nur Bestätigungen der separaten Steuerschnittstelle zählen als Eingriffe. Unter **Kopplung** stehen die Gerätekennungen. **Technik und Wartung** enthält Zertifikat, Protokoll und die Aktionen für Schlüssel und Stopp.
 
 ## Wo sind die Einstellungen?
 
@@ -38,6 +44,6 @@ Der Vergleich verwendet die gemeldete WP-Leistung. Der bivalente Heizstab brauch
 
 ## 14 Tage im Rückblick
 
-Über „14 Tage · Signale und Eingriffe“ in der Anlagenkarte einen Tag auswählen. Die Stundenleiste zeigt vollständige, lückenhafte und fehlende Berechnungen. Einträge aufklappen, um Messwerte, Wetterfenster, Tarifverfügbarkeit und die Begründung zu sehen. Wetterfenster sind Modellschätzungen. Aus fehlenden Daten lassen sich weder Stillstand noch Einsparungen ableiten.
+Über „14 Tage ansehen“ einen Tag und einen Ereignistyp auswählen. Die Stundenleiste zeigt die Ortszeit des Browsers. Alte Prognosen stehen nur bei vorhandenen Daten im Archiv.
 
 Die reine Prognose löst keine Befehle aus. Eine angenommene LPC-Anfrage kann auch eine Simulation sein. Separat bestätigte Begrenzungen, Verlängerungen und Freigaben werden deshalb einzeln gezählt. Der Bericht erfasst keine fremden Automationen oder Eingriffe am Regler. Die Anzeige nutzt die Zeitzone des Browsers. Bis zu 30.000 Einträge je Anlage bleiben höchstens 14 Tage im sichtbaren Journal. Die letzten 200 Betriebsereignisse existieren zusätzlich im lokalen Verlauf. Sicherungen vertraulich behandeln.

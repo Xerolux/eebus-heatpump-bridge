@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.8 · 2026-12-25 · Bridge dashboard
+
+- See the latest power reading, connection, permissions and local trend in the mobile dashboard. Separate simulation, requests and confirmed changes in the journal.
+- Find pairing and maintenance in dedicated sections. Show commissioning fields according to mode. This UI update does not enable control or change limits.
+
 ## 0.0.7 · 2026-12-25 · Preserve active leases
 
 - Local shutdown stops renewals without sending an early release. Existing protocol withdrawal and timeout behavior remain in place. Use IDM Heatpump 0.41.1 or newer for reload protection.

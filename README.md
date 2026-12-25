@@ -11,6 +11,12 @@ Die lokale Bridge verbindet die iDM-Leistungsmessung mit einem Energiemanagement
 
 Die aktuelle Version startet im Beobachtungsmodus mit einem Simulator. Sie erfasst periodisch einen konfigurierten Leistungswert und schreibt strukturierte Diagnosemeldungen nach stdout.
 
+## Was zeigt die Übersicht?
+
+Oben stehen die elektrische Leistung, der Zeitpunkt und die Betriebsart. Im lokalen Lesemodus ist keine SHIP-Verbindung nötig. Erst mit zwei frischen Messungen erscheint die Leistungskurve. Sie zeigt bis zu zehn Minuten aus dem geöffneten Browser. Beim Neuladen beginnt sie von vorn. Eine Datenlücke ist kein Messwert von 0 W.
+
+Unter **Signale und Eingriffe → 14 Tage ansehen** stehen Anfragen, Begrenzungen, Verlängerungen und Freigaben. Der Beobachtungsmodus simuliert Grenzen. Nur Bestätigungen der separaten Steuerschnittstelle zählen als Eingriffe. Unter **Kopplung** stehen die Gerätekennungen. **Technik und Wartung** enthält Zertifikat, Protokoll und die Aktionen für Schlüssel und Stopp.
+
 ## Wo sind die Einstellungen?
 
 In Home Assistant die Weboberfläche der App öffnen. Unter **Anlage einrichten → Betrieb** zwischen Suche, lokalem Lesen, Beobachten und experimenteller Steuerung wählen. Der Supervisor-Konfigurationsreiter bleibt leer. Im lokalen Lesemodus ist keine SHIP-Kopplung nötig. Für eine Kopplung den SKI des Partners prüfen. Erst die Steuerung benötigt einen separaten Steuerschlüssel.
@@ -27,16 +33,16 @@ Den [iDM Predictive Advisor](https://xerolux.github.io/idm-heatpump-hass/docs/de
 
 Im App-Store das Repository `https://github.com/Xerolux/eebus-heatpump-bridge` hinzufügen. [Einrichtung, Zertifikate und Testbetrieb](addon/DOCS.md). Die Suche schreibt keine Register. Jede Anlage braucht einen eigenen SHIP-Port und eine separat bestätigte Gegenstelle. Nach einem Neustart die experimentelle Steuerung bewusst neu einrichten.
 
-## 0.0.7 · Vorabversion für das Labor
+## 0.0.8 · Vorabversion für das Labor
 
-[Download und Prüfsummen](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.7) · [Projektseite](https://xerolux.github.io/eebus-heatpump-bridge/) · [Änderungen](CHANGELOG.md)
+[Download und Prüfsummen](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.8) · [Projektseite](https://xerolux.github.io/eebus-heatpump-bridge/) · [Änderungen](CHANGELOG.md)
 
 Für Linux x86-64 das Paket `amd64`, für 64-Bit-ARM das Paket `arm64` und jeweils `SHA256SUMS` herunterladen. Im Downloadverzeichnis ausführen, bei ARM64 den Namen anpassen.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf eebus-heatpump-bridge-0.0.7-linux-amd64.tar.gz
-cd eebus-heatpump-bridge-0.0.7-linux-amd64
+tar -xzf eebus-heatpump-bridge-0.0.8-linux-amd64.tar.gz
+cd eebus-heatpump-bridge-0.0.8-linux-amd64
 ./bridge -config config.example.yaml -once
 ```
 
@@ -154,6 +160,6 @@ Beide Prozesse können mit `eebus.interfaces` bzw. `-interface` dieselbe Multica
 
 ## 14 Tage im Rückblick
 
-Über „14 Tage · Signale und Eingriffe“ in der Anlagenkarte einen Tag auswählen. Die Stundenleiste zeigt vollständige, lückenhafte und fehlende Berechnungen. Einträge aufklappen, um Messwerte, Wetterfenster, Tarifverfügbarkeit und die Begründung zu sehen. Wetterfenster sind Modellschätzungen. Aus fehlenden Daten lassen sich weder Stillstand noch Einsparungen ableiten.
+Über „14 Tage ansehen“ einen Tag und einen Ereignistyp auswählen. Die Stundenleiste zeigt die Ortszeit des Browsers. Alte Prognosen stehen nur bei vorhandenen Daten im Archiv.
 
 Die reine Prognose löst keine Befehle aus. Eine angenommene LPC-Anfrage kann auch eine Simulation sein. Separat bestätigte Begrenzungen, Verlängerungen und Freigaben werden deshalb einzeln gezählt. Der Bericht erfasst keine fremden Automationen oder Eingriffe am Regler. Die Anzeige nutzt die Zeitzone des Browsers. Bis zu 30.000 Einträge je Anlage bleiben höchstens 14 Tage im sichtbaren Journal. Die letzten 200 Betriebsereignisse existieren zusätzlich im lokalen Verlauf. Sicherungen vertraulich behandeln.
