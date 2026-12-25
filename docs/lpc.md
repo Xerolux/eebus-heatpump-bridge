@@ -2,6 +2,14 @@
 
 The bridge implements an experimental EEBUS Limitation of Power Consumption (LPC) Controllable System for a **simulated** heat pump. It uses the Enbility SHIP/SPINE stack. Pair only with an isolated test Energy Guard. A successful write acknowledges a simulated ceiling. Never connect this test endpoint to a utility controller.
 
+## Navigator 10 field observation
+
+An owner-authorized direct Modbus test on one AERO ALM 6–15 on 2026-12-25 ran independently of SHIP, SPINE and this bridge. FC16 set register 4108 in kW and FC04 verified the returned value. At 4.2 kW, consumption stayed at 1.18–1.19 kW. At 1.0 kW the compressor stopped within seconds despite heat demand. A separate meter dropped from 1366 to 71 W. The original −1 kW was restored after roughly four seconds and verified repeatedly. The compressor restarted automatically about eleven minutes later.
+
+Minimum run and standstill were each ten minutes on this plant. Heating modulation was 25–80%. Do not infer a fixed electrical minimum or use repeated limit changes to restart a stopped compressor. The second generator was inactive. Its utility lock setting does not establish whether 4108 includes it. Register 76 is an external input. The separate AC-Thor is outside this test.
+
+A future field trial needs independent metering across all controlled loads, an active auxiliary stage, timestamped demand and compressor status, and verification of release after communication loss. Keep technician credentials out of the bridge. No physical LPC command path or compliance claim follows from this observation.
+
 ## Reproduce the exchange
 
 On Linux with Go 1.26.12 or newer, GCC and iproute2, run the following in a disposable user and network namespace. The two peers generate temporary certificates and pin each other's SKIs. The test needs no HA credentials or LAN access.

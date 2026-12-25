@@ -11,6 +11,21 @@ Die lokale Bridge verbindet die iDM-Leistungsmessung mit einem Energiemanagement
 
 Die aktuelle Version startet im Beobachtungsmodus mit einem Simulator. Sie erfasst periodisch einen konfigurierten Leistungswert und schreibt strukturierte Diagnosemeldungen nach stdout.
 
+## 0.0.1 · Vorabversion für das Labor
+
+[Download und Prüfsummen](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.1) · [Projektseite](https://xerolux.github.io/eebus-heatpump-bridge/) · [Änderungen](CHANGELOG.md)
+
+Für Linux x86-64 das Paket `amd64`, für 64-Bit-ARM das Paket `arm64` und jeweils `SHA256SUMS` herunterladen. Im Downloadverzeichnis ausführen, bei ARM64 den Namen anpassen.
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+tar -xzf eebus-heatpump-bridge-0.0.1-linux-amd64.tar.gz
+cd eebus-heatpump-bridge-0.0.1-linux-amd64
+./bridge -config config.example.yaml -once
+```
+
+Nur bei erfolgreicher Prüfsumme fortfahren. Erwartet wird eine simulierte Messung von 1500 W. Das Paket läuft als eigener Prozess. Eine Installation über den Home Assistant App Store ist nicht enthalten. Die lokale API für iDM-Messwerte setzt eine kompatible Gegenstelle voraus. Für die HA-Standardinstallation den [HA-Lesezugriff](docs/install.en.md) verwenden. Netzwerk-PIN und Fachmanncode gehören weder in die Bridge noch in die Konfiguration.
+
 ## LPC mit iDM-Messwerten prüfen
 
 Im [Beobachtungsmodus für LPC](docs/lpc.md#compare-a-trial-ceiling-with-idm-observations) vergleicht die Bridge eine Testvorgabe mit neuen iDM-Messwerten. Bei 4.090 W Messwert und 3.200 W Vorgabe zeigt sie 890 W Überschreitung. Den Schlüssel liest sie bei jeder Anfrage neu. Bei einem Fehler wird der Vergleich ungültig. Die Bridge schreibt keine Register.
@@ -20,6 +35,8 @@ Der [HA-Labortest](lab/README.md) prüft zusätzlich Rücklesen, Wiederholung un
 ## LPC-Status
 
 Die optionale [JSON-Statusdatei](docs/lpc.md) zeigt den letzten Heartbeat, das wirksame Limit und die Frist. Die Kennzeichnung `simulated: true` bleibt immer gesetzt. Home Assistant darf die Datei im Testsystem nur lesen. Bei mehr als fünf Sekunden alten Daten ist der Zustand unbekannt.
+
+[Hardwaretest am Navigator 10](docs/lpc.md#navigator-10-field-observation) · Bei 1 kW stoppte der Verdichter. Nach Rücknahme lief er rund elf Minuten später wieder an. Der Test erfolgte direkt per Modbus, unabhängig von der Bridge. Für die Beobachtung werden keine Fachmanncodes benötigt.
 
 ## Start
 

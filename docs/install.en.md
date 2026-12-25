@@ -2,6 +2,21 @@
 
 [Experimental LPC for isolated simulations](lpc.md) · [Security](../SECURITY.md)
 
+## Linux preview 0.0.1
+
+Download the [release archive and SHA256SUMS](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.1). Pick amd64 for x86-64 or arm64 for AArch64. Check the archive in its download directory before extracting. Substitute arm64 below as needed.
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+tar -xzf eebus-heatpump-bridge-0.0.1-linux-amd64.tar.gz
+cd eebus-heatpump-bridge-0.0.1-linux-amd64
+./bridge -config config.example.yaml -once
+```
+
+Expect one simulated 1500 W sample. The bridge runs separately from Home Assistant. No PIN or technician credentials are needed. Keep LPC on an isolated test network. The Linux packages contain the bridge and test HEMS. See the [lab notes](../lab/README.md) for the separate source-based fixture.
+
+## Build from source
+
 Build and start the default simulator with Docker Compose.
 
 ```sh
