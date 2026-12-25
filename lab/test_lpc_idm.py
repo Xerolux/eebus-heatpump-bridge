@@ -219,7 +219,12 @@ async def test_lpc_roundtrip(
             (tmp_path / "verified").touch()
             await wait_for(lambda: report().get("register_4108") == "idle")
             assert nav.writes == [3.2, -1.0] and nav.limit == -1.0
+            await asyncio.sleep(5.2)
             (tmp_path / "released").touch()
+            await wait_for(lambda: nav.limit == 3.2)
+            await wait_for(lambda: nav.limit == -1.0, 20)
+            assert nav.writes == [3.2, -1.0, 3.2, -1.0]
+            (tmp_path / "expired").touch()
             assert await asyncio.wait_for(guard.wait(), 6) == 0
             return
         await wait_for(lambda: report().get("comparison") == "above")

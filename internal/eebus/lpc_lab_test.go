@@ -47,6 +47,10 @@ func TestLabGuard(t *testing.T) {
 	send(uc.LoadLimit{IsActive: false, DeleteDuration: true}, true)
 	update()
 	wait("released")
+	if os.Getenv("IDM_AUTOMATIC") == "1" {
+		send(uc.LoadLimit{Value: 3200, IsActive: true, Duration: 12 * time.Second}, true)
+		wait("expired")
+	}
 }
 
 func TestSimulatorDoesNotPublishShadowMeasurements(t *testing.T) {
