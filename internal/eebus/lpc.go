@@ -4,6 +4,8 @@ import (
 	"errors"
 	"log/slog"
 	"math"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -19,9 +21,10 @@ import (
 )
 
 type LPCConfig struct {
-	Nominal  plant.Watts   `yaml:"nominal_w"`
-	Failsafe *plant.Watts  `yaml:"failsafe_w"`
-	Hold     time.Duration `yaml:"failsafe_duration"`
+	StatusDir string        `yaml:"status_dir"`
+	Nominal   plant.Watts   `yaml:"nominal_w"`
+	Failsafe  *plant.Watts  `yaml:"failsafe_w"`
+	Hold      time.Duration `yaml:"failsafe_duration"`
 }
 
 type phase string
@@ -100,6 +103,25 @@ func installLPC(node *service.Service, cfg Config, source plant.Observer, log *s
 	if !ok || sim == nil {
 		return nil, errors.New("LPC is restricted to the simulator")
 	}
+	if dir := cfg.LPC.StatusDir; dir != "" {
+		target := filepath.Join(dir, "lpc-status.json")
+		if info, err := os.Lstat(target); err == nil {
+			if !info.Mode().IsRegular() {
+				return nil, errors.New("LPC status target must be a regular file")
+			}
+			paths := []string{cfg.IdentityFile}
+			if cfg.ITPCM != nil {
+				paths = append(paths, cfg.ITPCM.PlanHistoryFile)
+			}
+			for _, path := range paths {
+				if other, err := os.Stat(path); err == nil && os.SameFile(info, other) {
+					return nil, errors.New("LPC status path conflicts with identity or plan history")
+				}
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+	}
 	s := &lpcServer{controller: controller{cfg: *cfg.LPC}, peer: strings.ToLower(cfg.PeerSKI), sim: sim, log: log}
 	for _, entity := range node.LocalDevice().Entities() {
 		if entity.EntityType() != model.EntityTypeTypeHeatPumpAppliance {
@@ -116,6 +138,11 @@ func installLPC(node *service.Service, cfg Config, source plant.Observer, log *s
 			return nil, err
 		}
 		s.fallback(initPhase, time.Now())
+		if s.cfg.StatusDir != "" {
+			if err := s.snapshot(time.Now()).publish(s.cfg.StatusDir); err != nil {
+				return nil, err
+			}
+		}
 		s.apply()
 		return s, nil
 	}
@@ -123,7 +150,7 @@ func installLPC(node *service.Service, cfg Config, source plant.Observer, log *s
 }
 
 func (s *lpcServer) apply() {
-	active := s.state == limited || s.state == initPhase || s.state == failsafe
+	active := s.snapshot(time.Now()).Ceiling != nil
 	s.sim.SetCeiling(s.watts, active)
 	s.log.Info("LPC simulation", "state", s.state, "cap_active", active, "cap_w", s.watts, "deadline", s.deadline)
 }
@@ -145,7 +172,13 @@ func (s *lpcServer) update(now time.Time) {
 func (s *lpcServer) tick() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.update(time.Now())
+	now := time.Now()
+	s.update(now)
+	if s.cfg.StatusDir != "" {
+		if err := s.snapshot(now).publish(s.cfg.StatusDir); err != nil {
+			s.log.Error("LPC status unavailable", "error", err)
+		}
+	}
 }
 
 func (s *lpcServer) event(ski string, _ spine.DeviceRemoteInterface, entity spine.EntityRemoteInterface, event api.EventType) {

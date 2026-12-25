@@ -11,9 +11,13 @@ Die lokale Bridge verbindet die iDM-Leistungsmessung mit einem Energiemanagement
 
 Die aktuelle Version startet im Beobachtungsmodus mit einem Simulator. Sie erfasst periodisch einen konfigurierten Leistungswert und schreibt strukturierte Diagnosemeldungen nach stdout.
 
+## LPC-Status
+
+Die optionale [JSON-Statusdatei](docs/lpc.md) zeigt den letzten Heartbeat, das wirksame Limit und die Frist. Die Kennzeichnung `simulated: true` bleibt immer gesetzt. Home Assistant darf die Datei im Testsystem nur lesen. Bei mehr als fünf Sekunden alten Daten ist der Zustand unbekannt.
+
 ## Start
 
-Einmalige Beobachtung mit Go 1.24.4 oder neuer:
+Einmalige Beobachtung mit Go 1.26.12 oder neuer:
 
 ```sh
 go run ./cmd/bridge -config config.example.yaml -once

@@ -2,7 +2,10 @@ package eebus
 
 import (
 	"context"
+	"encoding/json"
 	"math"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -79,4 +82,38 @@ func TestLPCOverridesPlanWithoutReplacingIt(t *testing.T) {
 			t.Fatal(tt, got, err)
 		}
 	}
+}
+
+func TestLPCRenewalAndStatus(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	c := controller{state: controlled, lastBeat: now, cfg: LPCConfig{Nominal: 8000}}
+	req := uc.LoadLimit{Value: 0, IsActive: true, Duration: time.Minute}
+	if !c.accept(now, req) || !c.accept(now.Add(30*time.Second), req) {
+		t.Fatal(c)
+	}
+	c.advance(now.Add(time.Minute))
+	check := func(active bool) {
+		t.Helper()
+		if err := c.snapshot(now).publish(dir); err != nil {
+			t.Fatal(err)
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, "lpc-status.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var status lpcStatus
+		if err := json.Unmarshal(raw, &status); err != nil {
+			t.Fatal(err)
+		}
+		if !status.Simulated || status.LimitActive != active || status.Heartbeat == nil || (status.Ceiling != nil) != active || (status.Deadline != nil) != active {
+			t.Fatal(string(raw))
+		}
+		if active && *status.Ceiling != 0 {
+			t.Fatal(string(raw))
+		}
+	}
+	check(true)
+	c.advance(now.Add(90 * time.Second))
+	check(false)
 }

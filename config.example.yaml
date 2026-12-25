@@ -16,6 +16,7 @@ simulator:
 #     nominal_w: 8000
 #     failsafe_w: 4200
 #     failsafe_duration: 2h
+#     status_dir: .local/status
 #   itpcm:
 #     request_timeout: 30s
 #     unsolicited_delay: 10s

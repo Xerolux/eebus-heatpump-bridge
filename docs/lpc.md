@@ -4,7 +4,7 @@ The bridge implements an experimental EEBUS Limitation of Power Consumption (LPC
 
 ## Reproduce the exchange
 
-On Linux with Go, GCC and iproute2, run the following in a disposable user and network namespace. The two peers generate temporary certificates and pin each other's SKIs. The test needs no HA credentials or LAN access.
+On Linux with Go 1.26.12 or newer, GCC and iproute2, run the following in a disposable user and network namespace. The two peers generate temporary certificates and pin each other's SKIs. The test needs no HA credentials or LAN access.
 
 ```sh
 go test -race -c -o /tmp/bridge-lpc.test ./internal/eebus
@@ -41,6 +41,12 @@ eebus:
 ```
 
 Run `go run ./cmd/bridge -config config.yaml` and pin the logged bridge SKI on your test peer. The interface list restricts mDNS only. The default Compose file has networking disabled. The one-shot command skips SHIP. Removing the lpc block disables this feature.
+
+## Read the simulation from Home Assistant
+
+Optionally create a dedicated directory with `mkdir -p -m 700 .local/status` and add `status_dir: .local/status` under `eebus.lpc`. The bridge replaces `lpc-status.json` there once per second. Mount only this directory read-only into a lab HA instance with matching file permissions. Keep configuration, keys and history outside this directory. No listener or HA token is needed.
+
+The file contains UTC observation time, simulation flag, state, active command flag, effective ceiling, last accepted heartbeat and the current timer deadline. A null ceiling means free operation. Zero means zero watts. Startup and failsafe can cap power even when `limit_active` is false. A null heartbeat means no valid heartbeat for the current session. Treat missing data or timestamps older than five seconds as unavailable. The final snapshot can remain on disk when the bridge stops. Never use these values to control hardware.
 
 ## Behaviour and limits
 

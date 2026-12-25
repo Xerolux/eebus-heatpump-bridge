@@ -12,7 +12,7 @@ For continuous observation, run `docker compose up --build`. The default contain
 
 ## Run on a local network
 
-Use Go 1.24.4 or newer. Copy `config.example.yaml` to a private writable directory, enable its `eebus` block, and start the service with `go run ./cmd/bridge -config PATH`. Use a distinct plant ID and preserve the private SHIP identity file across restarts.
+Use Go 1.26.12 or newer. Copy `config.example.yaml` to a private writable directory, enable its `eebus` block, and start the service with `go run ./cmd/bridge -config PATH`. Use a distinct plant ID and preserve the private SHIP identity file across restarts.
 
 The first run logs the bridge's SKI. Verify the HEMS SKI at the HEMS, configure it as `peer_ski`, and authorize the bridge's SKI on the HEMS. Restart the bridge. Enable `eebus.itpcm` to make the ITPCM negotiation available.
 
