@@ -75,6 +75,8 @@ func TestLPCNetwork(t *testing.T) {
 	}
 	check(4200)
 	send, waitUpdate, _ := startGuard(t, guard, peer, cfg.Interfaces)
+	send(uc.LoadLimit{Value: 9000, IsActive: true}, false)
+	check(4200)
 	send(uc.LoadLimit{Value: 3200, IsActive: true, Duration: 3 * time.Second}, true)
 	check(3200)
 	waitUpdate()
@@ -248,6 +250,8 @@ func TestHeartbeatLoss(t *testing.T) {
 	send(uc.LoadLimit{Value: 1000, IsActive: true}, false)
 	wait(failsafe, 4200, false)
 	ucGuard.StartHeartbeat()
+	wait(failsafe, 4200, true)
+	send(uc.LoadLimit{Value: 9000, IsActive: true}, false)
 	wait(failsafe, 4200, true)
 	send(uc.LoadLimit{Value: 2400, IsActive: true}, true)
 	wait(limited, 2400, true)

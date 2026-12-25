@@ -22,6 +22,15 @@ jobs:
             ip link set test0 up
             exec setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups env EEBUS_TEST_INTERFACE=test0 "$1" -test.run "^TestLPCNetwork$" -test.v -test.timeout=60s
           ' bash "$RUNNER_TEMP/lpc.test"
+      - name: Check the real heartbeat timeout and recovery in isolation
+        run: |
+          sudo unshare -n bash -eu -c '
+            ip link set lo up
+            ip link add test0 type dummy
+            ip addr add 192.0.2.1/24 dev test0
+            ip link set test0 up
+            exec setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups env EEBUS_TEST_INTERFACE=test0 EEBUS_LONG_TEST=1 "$1" -test.run "^TestHeartbeatLoss$" -test.v -test.timeout=200s
+          ' bash "$RUNNER_TEMP/lpc.test"
       - run: docker compose build
       - run: docker compose run --rm bridge -once
   idm-lab:
@@ -34,7 +43,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: Xerolux/idm-heatpump-hass
-          ref: 18944c9217b099d62de5e1626c85b3cf3557ea6a
+          ref: 7e4080674cf9f7c42f79f78fcae3ba1f57139473
           path: ha-lab
           persist-credentials: false
       - uses: actions/setup-go@v7

@@ -1,6 +1,6 @@
 # iDM commissioning lab
 
-The CI job `idm-lab` tests the Go bridge with a real Home Assistant runtime and an isolated Modbus TCP responder. It uses the pinned [iDM read API draft](https://github.com/Xerolux/idm-heatpump-hass/pull/749) for reproducibility. No production config, API keys or LAN access are needed.
+The CI job `idm-lab` tests the Go bridge with a real Home Assistant runtime and an isolated Modbus TCP responder. It uses the pinned [iDM bridge API](https://github.com/Xerolux/idm-heatpump-hass/pull/749) for reproducibility. No production config, API keys or LAN access are needed.
 
 1. The HA fixture generates a scoped key using the options flow. A test Energy Guard connects to the bridge over SHIP, discovers the SPINE entity and submits 3,200 W.
 2. Shadow mode compares the 4,090 W fixture sample with that ceiling and reports 890 W excess without writing anything. Rotating the key makes the observation unavailable until the file is replaced. The process stays up.
@@ -9,9 +9,11 @@ The CI job `idm-lab` tests the Go bridge with a real Home Assistant runtime and 
 
 The test helper holds its baseline in memory. It is not a production control service. Other registers and model discovery use the HA smoke-test fixtures. Both EEBUS peers use Enbility. Physical power, heater coverage, reboot behaviour and independent interoperability remain unverified.
 
+A separate HTTPS test uses a temporary certificate trusted only by the fixture. The HA options flow issues an independent control key for loopback. The fixture checks the default denial, rejects a missing key, forwarded and browser requests, an unauthorized wattage and a replay. It verifies a single 3200 W write across a renewal, then release to −1 kW and key revocation. The Go observer never receives the control key.
+
 ## Reproduce
 
-On Linux, use a disposable checkout of the HA integration at `18944c9217b099d62de5e1626c85b3cf3557ea6a` in `ha-lab/`. Run from the bridge root with Python 3.14, Go, GCC and iproute2. The test namespace has only loopback and a dummy multicast interface.
+On Linux, use a disposable checkout of the HA integration at `7e4080674cf9f7c42f79f78fcae3ba1f57139473` in `ha-lab/`. Run from the bridge root with Python 3.14, Go, GCC and iproute2. The test namespace has only loopback and a dummy multicast interface.
 
 ```sh
 python3.14 -m venv ha-lab/.venv

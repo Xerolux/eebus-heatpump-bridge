@@ -2,6 +2,8 @@
 
 The bridge implements an experimental EEBUS Limitation of Power Consumption (LPC) Controllable System for a **simulated** heat pump. It uses the Enbility SHIP/SPINE stack. Pair only with an isolated test Energy Guard. A successful write acknowledges a simulated ceiling. Never connect this test endpoint to a utility controller.
 
+The simulator accepts whole watts only. A rejected request leaves the current ceiling and deadline in place. A SHIP disconnect invalidates the session heartbeat immediately. The original 120-second watchdog continues running from the last trusted heartbeat. Reconnection alone cannot authorize a command. The new session must supply its own heartbeat.
+
 ## Navigator 10 field observation
 
 An owner-authorized direct Modbus test on one AERO ALM 6–15 on 2026-12-25 ran independently of SHIP, SPINE and this bridge. FC16 set register 4108 in kW and FC04 verified the returned value. At 4.2 kW, consumption stayed at 1.18–1.19 kW. At 1.0 kW the compressor stopped within seconds despite heat demand. A separate meter dropped from 1366 to 71 W. The original −1 kW was restored after roughly four seconds and verified repeatedly. The compressor restarted automatically about eleven minutes later.
@@ -62,7 +64,7 @@ The file contains UTC observation time, simulation flag, state, active command f
 
 Use a **test Energy Guard only**. Shadow mode acknowledges simulated limits. It cannot enforce a physical limit. Use a dedicated test identity. Keep the two clocks synchronized.
 
-In the example above, remove the entire simulator block, set `mode: lpc_shadow`, create a private status directory, and set `status_dir: .local/status` under `eebus.lpc`. Add the following top-level block for a lab system with the [scoped iDM API draft](https://github.com/Xerolux/idm-heatpump-hass/pull/749):
+In the example above, remove the entire simulator block, set `mode: lpc_shadow`, create a private status directory, and set `status_dir: .local/status` under `eebus.lpc`. Add the following top-level block for a lab system with the [scoped iDM read API](https://github.com/Xerolux/idm-heatpump-hass/pull/749):
 
 ```yaml
 idm_bridge:
@@ -89,7 +91,7 @@ The [isolated HA test](../lab/README.md) separately exercises the number service
 - At startup and after restart, the simulated ceiling is the local failsafe value. Without a qualifying command the simulator enters autonomous operation after 120 seconds.
 - Initial control and recovery require a heartbeat followed by a write within 60 seconds. A missing heartbeat for 120 seconds during control activates the local failsafe ceiling. After the configured minimum (2–24 hours), autonomous operation resumes if control has not recovered. Remote changes to these settings are denied.
 - Use complete commands with an explicit active flag and watts. An active zero means zero watts. Inactive releases the cap. A positive duration sets expiry. For indefinite operation clear any previous duration. The stack exposes omitted and zero durations identically in pending writes. Partial-field writes are outside the tested profile.
-- The simulator rounds fractional watts down. It caps the current ITPCM slot without rewriting the advertised plan or compensating for lost energy. Timer transitions are checked every second and on incoming commands. JSON logs describe state, cap and deadline. Retention is the operator's responsibility.
+- The simulator rejects fractional watts. It caps the current ITPCM slot without rewriting the advertised plan or compensating for lost energy. Timer transitions are checked every second and on incoming commands. JSON logs describe state, cap and deadline. Retention is the operator's responsibility.
 - The configuration has a single trusted peer. Both test peers use Enbility. Independent controller interoperability, physical enforcement including auxiliary heaters, measurement verification, durable audit and regulatory acceptance remain open. Ordinary observation rejects LPC. The optional shadow mode below only compares samples. The shipped bridge never sends Modbus commands.
 
 See [EEBUS LPC v1.0.0, sections 2.3 and 3](https://www.eebus.org/wp-content/uploads/2023/04/EEBus_UC_TS_LimitationOfPowerConsumption_V1.0.0_public.pdf) and [the Bundesnetzagentur determination, Annex 1](https://www.bundesnetzagentur.de/DE/Beschlusskammern/1_GZ/BK6-GZ/2022/BK6-22-300/Beschluss/BK6-22-300_Beschluss_Anlage1.pdf?__blob=publicationFile&v=1).

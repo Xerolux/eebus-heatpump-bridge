@@ -41,6 +41,7 @@ type controller struct {
 	cfg                LPCConfig
 	state              phase
 	lastBeat, deadline time.Time
+	needsHeartbeat     bool
 	watts              plant.Watts
 }
 
@@ -70,13 +71,11 @@ func (c *controller) advance(now time.Time) {
 func (c *controller) accept(now time.Time, req uc.LoadLimit) bool {
 	c.advance(now)
 	recovery := c.state != limited && c.state != controlled
-	if recovery && (c.lastBeat.IsZero() || now.Sub(c.lastBeat) > time.Minute) {
+	if c.needsHeartbeat || c.lastBeat.IsZero() || now.Before(c.lastBeat) || (recovery && now.Sub(c.lastBeat) > time.Minute) {
 		return false
 	}
-	if math.IsNaN(req.Value) || req.Value < 0 || req.Value > float64(c.cfg.Nominal) || req.Duration < 0 {
-		if recovery {
-			c.state, c.deadline, c.watts = controlled, time.Time{}, 0
-		}
+	// A rejected request must never release the startup or fallback ceiling.
+	if math.IsNaN(req.Value) || req.Value < 0 || req.Value > float64(c.cfg.Nominal) || math.Trunc(req.Value) != req.Value || req.Duration < 0 {
 		return false
 	}
 	c.state, c.deadline, c.watts = controlled, time.Time{}, 0
@@ -188,6 +187,17 @@ func (s *lpcServer) tick() {
 	}
 }
 
+// Keep the last beat for the existing watchdog deadline, but never let
+// another SHIP session authorize a write with that beat.
+func (s *lpcServer) disconnected(ski string) {
+	if !strings.EqualFold(ski, s.peer) {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.needsHeartbeat = true
+}
+
 func (s *lpcServer) event(ski string, _ spine.DeviceRemoteInterface, entity spine.EntityRemoteInterface, event api.EventType) {
 	if event != lpc.DataUpdateHeartbeat && event != lpc.LimitWriteApprovalRequired && event != lpc.ConfigurationWriteApprovalRequired {
 		return
@@ -201,6 +211,7 @@ func (s *lpcServer) event(ski string, _ spine.DeviceRemoteInterface, entity spin
 	case lpc.DataUpdateHeartbeat:
 		if trusted {
 			s.lastBeat = now
+			s.needsHeartbeat = false
 		}
 	case lpc.ConfigurationWriteApprovalRequired:
 		for id := range s.endpoint.PendingDeviceConfigurations() {

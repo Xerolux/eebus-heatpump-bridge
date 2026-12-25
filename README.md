@@ -97,11 +97,11 @@ Die [Protokollmatrix](docs/protocol-mapping.md) dokumentiert die Normzuordnung u
 
 ## IDM-Schlüssel im Labor
 
-> Die lokale Bridge-Schnittstelle stammt aus [HA-Entwurf #749](https://github.com/Xerolux/idm-heatpump-hass/pull/749). Die stabile HA-Integration 0.38.0 enthält diesen Menüpunkt nicht. Verwende dort [Home Assistant im Beobachtungsmodus](#home-assistant-im-beobachtungsmodus). Ein Fachmanncode oder eine Netzwerk-PIN ersetzt weder den HA-Token noch den iDM-Schlüssel.
+> Für diese Bridge nur den experimentellen **Leseschlüssel** verwenden. Der separate Steuerschlüssel gehört nicht in die Bridge. Die lokale Schnittstelle wurde mit [HA-PR #749](https://github.com/Xerolux/idm-heatpump-hass/pull/749) in den Entwicklungszweig übernommen. Die stabile HA-Integration 0.38.0 enthält diesen Menüpunkt nicht. Verwende dort [Home Assistant im Beobachtungsmodus](#home-assistant-im-beobachtungsmodus). Ein Fachmanncode oder eine Netzwerk-PIN ersetzt weder den HA-Token noch den iDM-Schlüssel.
 
 Nur für Testinstallationen mit dieser Schnittstelle gilt der folgende Ablauf.
 
-In der IDM-Integration unter **Konfigurieren → Lokale Bridge-Schnittstelle** den angezeigten Schlüssel und die Anlagen-ID übernehmen. Zum Aktivieren oder Ersetzen des Schlüssels das Kontrollkästchen aktivieren und speichern. Zum Widerrufen ohne Häkchen speichern. Pro IDM-Anlage ist ein Schlüssel aktiv.
+In der IDM-Integration unter **Konfigurieren → Experimentell · EEBUS lesen** den angezeigten Schlüssel und die Anlagen-ID übernehmen. Zum Aktivieren oder Ersetzen des Schlüssels das Kontrollkästchen aktivieren und speichern. Zum Widerrufen ohne Häkchen speichern. Pro IDM-Anlage ist ein Schlüssel aktiv.
 
 Den Schlüssel in einer privaten Datei ablegen und `idm_bridge` als einzige Datenquelle in der Bridge-YAML konfigurieren. Die Schlüsseldatei und die Anlagen-ID aus dem Einstellungsdialog verwenden. Der neue Zugang liefert ausschließlich den letzten verfügbaren elektrischen Leistungswert aus dem IDM-Coordinator. Im LAN ist HTTPS erforderlich. HTTP ist für die lokale Loopback-Verbindung vorgesehen.
 

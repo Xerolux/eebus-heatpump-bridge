@@ -117,3 +117,44 @@ func TestLPCRenewalAndStatus(t *testing.T) {
 	c.advance(now.Add(90 * time.Second))
 	check(false)
 }
+
+func TestRejectionPreservesFallback(t *testing.T) {
+	now := time.Unix(10000, 0)
+	w := plant.Watts(4200)
+	for _, state := range []phase{initPhase, failsafe, autonomous} {
+		c := controller{cfg: LPCConfig{Nominal: 8000, Failsafe: &w, Hold: 2 * time.Hour}}
+		c.fallback(state, now)
+		if state == autonomous {
+			c.deadline = time.Time{}
+			c.watts = 0
+		}
+		c.lastBeat = now
+		for _, req := range []uc.LoadLimit{{Value: 9000, IsActive: true}, {Value: -1}, {Value: 0.1, IsActive: true}, {Value: math.NaN()}, {Value: math.Inf(1)}, {Duration: -1}} {
+			before := c
+			if c.accept(now, req) || c != before {
+				t.Fatalf("rejected request changed %s: %+v", state, c)
+			}
+		}
+		if !c.accept(now, uc.LoadLimit{IsActive: true, Value: 2500}) || c.watts != 2500 {
+			t.Fatal("valid recovery blocked")
+		}
+	}
+}
+
+func TestDisconnectedPeerNeedsNewHeartbeat(t *testing.T) {
+	now := time.Unix(10000, 0)
+	w := plant.Watts(4200)
+	s := lpcServer{peer: "abcdef", controller: controller{state: limited, watts: 2400, lastBeat: now, cfg: LPCConfig{Nominal: 8000, Failsafe: &w, Hold: 2 * time.Hour}}}
+	s.disconnected("other")
+	if s.needsHeartbeat {
+		t.Fatal("other peer affected the session")
+	}
+	s.disconnected("ABCDEF")
+	if s.snapshot(now).Heartbeat != nil || s.accept(now.Add(time.Second), uc.LoadLimit{}) || s.watts != 2400 {
+		t.Fatal("old session authorized a release")
+	}
+	s.advance(now.Add(120 * time.Second))
+	if s.state != failsafe || s.watts != 4200 {
+		t.Fatal("watchdog shifted on disconnect")
+	}
+}

@@ -41,7 +41,7 @@ For observation from Home Assistant, replace the simulator block with the `home_
 | `home_assistant` | HA token file | Read a W or kW sensor on a regular HA installation |
 | `idm_bridge` | Plant-specific key file | Compatible server only, such as the [experimental HA endpoint](https://github.com/Xerolux/idm-heatpump-hass/pull/749) in the isolated lab |
 
-The stable HA integration 0.38.0 has no scoped key menu. Never supply the controller network PIN or a technician code. Use HTTPS on a LAN, keep token files private and select exactly one source. The bridge only issues reads to HA. The token itself can have broader permissions.
+Use only the read key with this observer. Never supply the separate 4108 control key. The stable HA integration 0.38.0 has no scoped key menu. Never supply the controller network PIN or a technician code. Use HTTPS on a LAN, keep token files private and select exactly one source. The bridge only issues reads to HA. The token itself can have broader permissions.
 
 The simulator can optimize and execute a virtual profile when `shift_w` and `storage_quarters` are configured. The simulated storage is idealized and uses a constant baseline.
 
