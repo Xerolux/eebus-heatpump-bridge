@@ -73,6 +73,24 @@ func TestLPCNetwork(t *testing.T) {
 		}
 	}
 	check(4200)
+	send, waitUpdate := startGuard(t, guard, peer, cfg.Interfaces)
+	send(uc.LoadLimit{Value: 3200, IsActive: true, Duration: 3 * time.Second}, true)
+	check(3200)
+	waitUpdate()
+	send(uc.LoadLimit{Value: 9000, IsActive: true}, false)
+	check(3200)
+	check(6500)
+	waitUpdate()
+	send(uc.LoadLimit{Value: 0, IsActive: true}, true)
+	check(0)
+	waitUpdate()
+	send(uc.LoadLimit{IsActive: false, DeleteDuration: true}, true)
+	check(6500)
+}
+
+func startGuard(t *testing.T, guard, peer string, interfaces []string) (func(uc.LoadLimit, bool), func()) {
+	t.Helper()
+	logger := slog.Default()
 	cert, err := loadIdentity(guard, "guard")
 	if err != nil {
 		t.Fatal(err)
@@ -81,7 +99,7 @@ func TestLPCNetwork(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings.SetInterfaces(cfg.Interfaces)
+	settings.SetInterfaces(interfaces)
 	settings.SetMdnsProviderSelection(mdns.MdnsProviderSelectionGoZeroConfOnly)
 	node := service.NewService(settings, &events{logger: logger})
 	if err := node.Setup(); err != nil {
@@ -112,7 +130,7 @@ func TestLPCNetwork(t *testing.T) {
 	if err := node.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer node.Shutdown()
+	t.Cleanup(node.Shutdown)
 	var remote spine.EntityRemoteInterface
 	select {
 	case remote = <-ready:
@@ -147,16 +165,5 @@ func TestLPCNetwork(t *testing.T) {
 	}
 	waitUpdate()
 	time.Sleep(time.Second)
-	send(uc.LoadLimit{Value: 3200, IsActive: true, Duration: 3 * time.Second}, true)
-	check(3200)
-	waitUpdate()
-	send(uc.LoadLimit{Value: 9000, IsActive: true}, false)
-	check(3200)
-	check(6500)
-	waitUpdate()
-	send(uc.LoadLimit{Value: 0, IsActive: true}, true)
-	check(0)
-	waitUpdate()
-	send(uc.LoadLimit{IsActive: false, DeleteDuration: true}, true)
-	check(6500)
+	return send, waitUpdate
 }

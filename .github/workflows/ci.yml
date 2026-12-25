@@ -24,3 +24,40 @@ jobs:
           ' bash "$RUNNER_TEMP/lpc.test"
       - run: docker compose build
       - run: docker compose run --rm bridge -once
+  idm-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: Xerolux/idm-heatpump-hass
+          ref: 18944c9217b099d62de5e1626c85b3cf3557ea6a
+          path: ha-lab
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - name: Prepare disposable HA runtime and test peers
+        run: |
+          python -m venv ha-lab/.venv
+          ha-lab/.venv/bin/python -m pip install -q -r lab/requirements.txt
+          go build -o ha-lab/bridge ./cmd/bridge
+          go test -race -c -o ha-lab/guard.test ./internal/eebus
+          cp lab/limit_check.py ha-lab/
+          cp lab/test_lpc_idm.py ha-lab/tests_ha/
+      - name: Exercise HA and Modbus with no external network
+        working-directory: ha-lab
+        run: |
+          sudo unshare -n bash -eu -c '
+            ip link set lo up
+            ip link add test0 type dummy
+            ip addr add 192.0.2.1/24 dev test0
+            ip link set test0 up
+            exec setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups env HOME="$1" UV_OFFLINE=1 .venv/bin/python -m pytest -q tests_ha/test_lpc_idm.py --tb=short
+          ' bash "$HOME"

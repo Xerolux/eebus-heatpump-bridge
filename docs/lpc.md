@@ -48,12 +48,38 @@ Optionally create a dedicated directory with `mkdir -p -m 700 .local/status` and
 
 The file contains UTC observation time, simulation flag, state, active command flag, effective ceiling, last accepted heartbeat and the current timer deadline. A null ceiling means free operation. Zero means zero watts. Startup and failsafe can cap power even when `limit_active` is false. A null heartbeat means no valid heartbeat for the current session. Treat missing data or timestamps older than five seconds as unavailable. The final snapshot can remain on disk when the bridge stops. Never use these values to control hardware.
 
+## Compare a trial ceiling with iDM observations
+
+Use a **test Energy Guard only**. Shadow mode acknowledges simulated limits. It cannot enforce a physical limit. Use a dedicated test identity. Keep the two clocks synchronized.
+
+In the example above, remove the entire simulator block, set `mode: lpc_shadow`, create a private status directory, and set `status_dir: .local/status` under `eebus.lpc`. Add the following top-level block for a lab system with the [scoped iDM API draft](https://github.com/Xerolux/idm-heatpump-hass/pull/749):
+
+```yaml
+idm_bridge:
+  url: https://ha.example.invalid
+  entry_id: REPLACE_WITH_LAB_ENTRY
+  key_file: .local/idm-key
+```
+
+Use a private key file outside the status directory. The observer reopens it before each request. Replace the file atomically on rotation. There is no fallback to a previous key or to a HA token. Only numeric loopback addresses allow plain HTTP. Use a poll interval of at most 60 seconds. ITPCM and one-shot operation are disabled in shadow mode.
+
+The status file keeps `simulated` and `shadow` true. Look at `sample_at`, `measured_w`, `comparison` and `excess_w`. A 4,090 W reading against a 3,200 W test cap yields 890 W excess. This compares one reported sample only. It cannot establish heater coverage or causality.
+
+| Comparison | Meaning |
+| --- | --- |
+| unavailable | Missing, invalid, future or stale sample, or a failed API request |
+| awaiting_sample | No sample newer than the limit change |
+| above / within | Fresh sample above or at/below the current ceiling |
+| unrestricted | No active ceiling and a valid observation |
+
+The [isolated HA test](../lab/README.md) separately exercises the number service and a loopback Modbus TCP fixture.
+
 ## Behaviour and limits
 
 - At startup and after restart, the simulated ceiling is the local failsafe value. Without a qualifying command the simulator enters autonomous operation after 120 seconds.
 - Initial control and recovery require a heartbeat followed by a write within 60 seconds. A missing heartbeat for 120 seconds during control activates the local failsafe ceiling. After the configured minimum (2–24 hours), autonomous operation resumes if control has not recovered. Remote changes to these settings are denied.
 - Use complete commands with an explicit active flag and watts. An active zero means zero watts. Inactive releases the cap. A positive duration sets expiry. For indefinite operation clear any previous duration. The stack exposes omitted and zero durations identically in pending writes. Partial-field writes are outside the tested profile.
 - The simulator rounds fractional watts down. It caps the current ITPCM slot without rewriting the advertised plan or compensating for lost energy. Timer transitions are checked every second and on incoming commands. JSON logs describe state, cap and deadline. Retention is the operator's responsibility.
-- The configuration has a single trusted peer. Both test peers use Enbility. Independent controller interoperability, physical enforcement including auxiliary heaters, measurement verification, durable audit and regulatory acceptance remain open. HA and iDM observers reject LPC configuration. No Modbus commands are sent.
+- The configuration has a single trusted peer. Both test peers use Enbility. Independent controller interoperability, physical enforcement including auxiliary heaters, measurement verification, durable audit and regulatory acceptance remain open. Ordinary observation rejects LPC. The optional shadow mode below only compares samples. The shipped bridge never sends Modbus commands.
 
 See [EEBUS LPC v1.0.0, sections 2.3 and 3](https://www.eebus.org/wp-content/uploads/2023/04/EEBus_UC_TS_LimitationOfPowerConsumption_V1.0.0_public.pdf) and [the Bundesnetzagentur determination, Annex 1](https://www.bundesnetzagentur.de/DE/Beschlusskammern/1_GZ/BK6-GZ/2022/BK6-22-300/Beschluss/BK6-22-300_Beschluss_Anlage1.pdf?__blob=publicationFile&v=1).

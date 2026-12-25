@@ -11,6 +11,12 @@ Die lokale Bridge verbindet die iDM-Leistungsmessung mit einem Energiemanagement
 
 Die aktuelle Version startet im Beobachtungsmodus mit einem Simulator. Sie erfasst periodisch einen konfigurierten Leistungswert und schreibt strukturierte Diagnosemeldungen nach stdout.
 
+## LPC mit iDM-Messwerten prüfen
+
+Im [Beobachtungsmodus für LPC](docs/lpc.md#compare-a-trial-ceiling-with-idm-observations) vergleicht die Bridge eine Testvorgabe mit neuen iDM-Messwerten. Bei 4.090 W Messwert und 3.200 W Vorgabe zeigt sie 890 W Überschreitung. Den Schlüssel liest sie bei jeder Anfrage neu. Bei einem Fehler wird der Vergleich ungültig. Die Bridge schreibt keine Register.
+
+Der [HA-Labortest](lab/README.md) prüft zusätzlich Rücklesen, Wiederholung und Freigabe mit einem lokalen Modbus-Testserver. Er benötigt keine echte Wärmepumpe.
+
 ## LPC-Status
 
 Die optionale [JSON-Statusdatei](docs/lpc.md) zeigt den letzten Heartbeat, das wirksame Limit und die Frist. Die Kennzeichnung `simulated: true` bleibt immer gesetzt. Home Assistant darf die Datei im Testsystem nur lesen. Bei mehr als fünf Sekunden alten Daten ist der Zustand unbekannt.
