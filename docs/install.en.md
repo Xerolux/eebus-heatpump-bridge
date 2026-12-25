@@ -2,14 +2,14 @@
 
 [Experimental LPC for isolated simulations](lpc.md) · [Security](../SECURITY.md)
 
-## Linux preview 0.0.2
+## Linux preview 0.0.3
 
-Download the [release archive and SHA256SUMS](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.2). Pick amd64 for x86-64 or arm64 for AArch64. Check the archive in its download directory before extracting. Substitute arm64 below as needed.
+Download the [release archive and SHA256SUMS](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.3). Pick amd64 for x86-64 or arm64 for AArch64. Check the archive in its download directory before extracting. Substitute arm64 below as needed.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf eebus-heatpump-bridge-0.0.2-linux-amd64.tar.gz
-cd eebus-heatpump-bridge-0.0.2-linux-amd64
+tar -xzf eebus-heatpump-bridge-0.0.3-linux-amd64.tar.gz
+cd eebus-heatpump-bridge-0.0.3-linux-amd64
 ./bridge -config config.example.yaml -once
 ```
 
@@ -41,8 +41,13 @@ For observation from Home Assistant, replace the simulator block with the `home_
 | `home_assistant` | HA token file | Read a W or kW sensor on a regular HA installation |
 | `idm_bridge` | Plant-specific key file | Compatible server only, such as the [experimental HA endpoint](https://github.com/Xerolux/idm-heatpump-hass/pull/749) in the isolated lab |
 
-Use only the read key with this observer. Never supply the separate 4108 control key. The stable HA integration 0.38.0 has no scoped key menu. Never supply the controller network PIN or a technician code. Use HTTPS on a LAN, keep token files private and select exactly one source. Only the [separate opt-in mode](lpc.md#experimental-automatic-control-of-register-4108) can issue control requests. The token itself can have broader permissions.
+Use only the read key with this observer. Never supply the separate 4108 control key. Use IDM Heatpump 0.40.0 for the optional diagnostics and mutual TLS. Never supply the controller network PIN or a technician code. Use HTTPS on a LAN, keep token files private and select exactly one source. Only the [separate opt-in mode](lpc.md#experimental-automatic-control-of-register-4108) can issue control requests. The token itself can have broader permissions.
 
 The simulator can optimize and execute a virtual profile when `shift_w` and `storage_quarters` are configured. The simulated storage is idealized and uses a constant baseline.
 
 Local automated tests cover the scenario logic, simulated schedule, and read-only HA adapter. Acceptance with an independent HEMS and a real heat pump is pending.
+
+
+## Supervisor application
+
+Add this repository to the Home Assistant app store, install the bridge and open its admin panel. Start discovery with a unique name, SHIP port and LAN interface. Compare the peer SKI out of band. Stop discovery and configure observation first. Use a separate port, entry and identity for each plant. The application stores local keys under /data. Protect backups. After a restart, experimental control requires fresh approval. Read the [commissioning guide](../addon/DOCS.md).

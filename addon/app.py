@@ -1,0 +1,445 @@
+"""Private Supervisor ingress dashboard. No Home Assistant token required."""
+
+import json
+import http.client
+import ssl
+import os
+import re
+import secrets
+import signal
+import subprocess
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+from planner import plan
+
+BINARY = "/bridge"
+ROOT = Path("/data/plants")
+TOKEN = secrets.token_urlsafe(32)
+LOCK = threading.RLock()
+RUN = {}
+UI = Path(__file__).with_name("index.html")
+SKI = r"[0-9a-f]{40}"
+
+
+def save(path, data):
+    tmp = path.with_suffix(".writing")
+    tmp.write_text(data, encoding="utf8")
+    tmp.replace(path)
+
+
+def openssl(folder, *args):
+    subprocess.run(
+        ["openssl", *args],
+        cwd=folder,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=10,
+        check=True,
+    )
+
+
+def rotate(folder):
+    # The dedicated issuer never leaves private app storage.
+    if not (folder / "client-ca.pem").exists():
+        openssl(
+            folder,
+            "req",
+            "-new",
+            "-x509",
+            "-newkey",
+            "ec",
+            "-pkeyopt",
+            "ec_paramgen_curve:prime256v1",
+            "-nodes",
+            "-days",
+            "1825",
+            "-subj",
+            "/CN=EEBUS-local-issuer",
+            "-addext",
+            "basicConstraints=critical,CA:TRUE",
+            "-keyout",
+            "issuer.key",
+            "-out",
+            "client-ca.pem",
+        )
+    if (folder / "identity.pem").exists():
+        try:
+            openssl(folder, "x509", "-checkend", "604800", "-noout", "-in", "identity.pem")
+            return
+        except subprocess.CalledProcessError:
+            pass
+    openssl(
+        folder,
+        "req",
+        "-new",
+        "-newkey",
+        "ec",
+        "-pkeyopt",
+        "ec_paramgen_curve:prime256v1",
+        "-nodes",
+        "-subj",
+        "/CN=EEBUS-client",
+        "-keyout",
+        "next.key",
+        "-out",
+        "client.csr",
+    )
+    save(folder / "usage", "extendedKeyUsage=clientAuth\nbasicConstraints=critical,CA:FALSE\n")
+    openssl(
+        folder,
+        "x509",
+        "-req",
+        "-in",
+        "client.csr",
+        "-CA",
+        "client-ca.pem",
+        "-CAkey",
+        "issuer.key",
+        "-CAcreateserial",
+        "-days",
+        "30",
+        "-extfile",
+        "usage",
+        "-out",
+        "next.crt",
+    )
+    save(folder / "identity.pem", (folder / "next.crt").read_text() + (folder / "next.key").read_text())
+    (folder / "next.key").unlink()
+
+
+def directory(name):
+    if not re.fullmatch(r"[a-z][a-z0-9_-]{0,23}", name):
+        raise ValueError
+    return ROOT / name
+
+
+def preflight(folder, data):
+    origin = urlsplit(data["origin"])
+    ca = data.get("ca", "").strip()
+    ctx = ssl.create_default_context(cadata=ca or None)
+    if data.get("mtls"):
+        ctx.load_cert_chain(folder / "identity.pem")
+
+    def check(endpoint, header, key):
+        conn = http.client.HTTPSConnection(origin.hostname, origin.port or 443, context=ctx, timeout=4)
+        try:
+            conn.request("GET", f"/api/idm_heatpump/bridge/v1/{data['entry']}/{endpoint}", headers={header: key})
+            response = conn.getresponse()
+            if response.status != 200:
+                raise ValueError
+            row = json.loads(response.read(4097))
+            if not isinstance(row, dict):
+                raise ValueError
+            return row
+        finally:
+            conn.close()
+
+    reading = check("power", "X-IDM-Bridge-Key", data["read"]).get("electrical_power_w")
+    if type(reading) is not int or reading < 0:
+        raise ValueError
+    if data["mode"] == "lpc_control":
+        challenge = check("limit", "X-IDM-Control-Key", data["control"])
+        high = int(data["max"])
+        low = int(data["min"]) or high
+        if (
+            challenge.get("limit_w") != high
+            or challenge.get("min_limit_w", high) != low
+            or challenge.get("release_pending") is not False
+            or challenge.get("owned_limit_w") is not None
+            or challenge.get("lease_protocol") != 1
+        ):
+            raise ValueError
+
+
+def configure(data):
+    folder = directory(data["name"])
+    port = int(data["port"])
+    if not 1024 <= port <= 65535 or port == 8099:
+        raise ValueError
+    for other in ROOT.glob("*/config.json"):
+        cfg = json.loads(other.read_text())
+        if other.parent != folder and (
+            cfg["eebus"]["port"] == port
+            or (data.get("entry") and cfg.get("idm_bridge", {}).get("entry_id") == data["entry"])
+        ):
+            raise ValueError
+    bus = {"port": port, "identity_file": str(folder / "ship.pem")}
+    if interface := data.get("interface", ""):
+        if not re.fullmatch(r"[a-zA-Z0-9._-]{1,15}", interface):
+            raise ValueError
+        bus["interfaces"] = [interface]
+    config = {"plant_id": folder.name, "mode": "observe_only", "poll_interval": "5s", "eebus": bus}
+    files = {}
+    if data["mode"] == "discover":
+        config["simulator"] = {"electrical_power_w": 0}
+    else:
+        mode = data["mode"]
+        if mode not in ("lpc_shadow", "lpc_control"):
+            raise ValueError
+        url = urlsplit(data["origin"])
+        if (
+            url.scheme != "https"
+            or not url.hostname
+            or url.username is not None
+            or url.query
+            or url.fragment
+            or url.path not in ("", "/")
+        ):
+            raise ValueError
+        if not re.fullmatch("[a-zA-Z0-9_-]{1,80}", data["entry"]) or not re.fullmatch(SKI, data["peer"]):
+            raise ValueError
+        if not re.fullmatch("[a-zA-Z0-9_-]{43}", data["read"]):
+            raise ValueError
+        limit, minimum, nominal = map(int, (data["max"], data["min"], data["nominal"]))
+        if not 1000 <= limit <= min(20000, nominal) or (minimum and not 1000 <= minimum <= limit):
+            raise ValueError
+        bus.update(
+            peer_ski=data["peer"],
+            lpc=dict(
+                status_dir=str(folder / "status"),
+                nominal_w=nominal,
+                min_w=minimum,
+                failsafe_w=limit,
+                failsafe_duration="2h",
+            ),
+        )
+        config["mode"] = mode
+        ha = config["idm_bridge"] = dict(url=data["origin"], entry_id=data["entry"], key_file=str(folder / "read.key"))
+        files["read.key"] = data["read"]
+        if data.get("ca", "").strip():
+            if "PRIVATE" in data["ca"] or not data["ca"].strip().startswith("-----BEGIN CERTIFICATE-----"):
+                raise ValueError
+            files["server-ca.pem"] = data["ca"].strip() + "\n"
+            ha["ca_file"] = str(folder / "server-ca.pem")
+        if data.get("mtls"):
+            if not (folder / "client-ca.pem").exists():
+                raise ValueError
+            ha.update(client_cert_file=str(folder / "identity.pem"), client_key_file=str(folder / "identity.pem"))
+        if mode == "lpc_control":
+            if (
+                data.get("consent") != "4108"
+                or not re.fullmatch("[a-zA-Z0-9_-]{43}", data["control"])
+                or data["control"] == data["read"]
+            ):
+                raise ValueError
+            files["control.key"] = data["control"]
+            config["experimental_4108"] = dict(enabled=True, control_key_file=str(folder / "control.key"))
+    if folder in RUN or (folder / "config.json").exists():
+        raise ValueError
+    folder.mkdir(exist_ok=True)
+    (folder / "status").mkdir(exist_ok=True)
+    rotate(folder)
+    if files:
+        preflight(folder, data)
+    for name, value in files.items():
+        save(folder / name, value)
+    save(folder / "config.json", json.dumps(config))
+    launch(folder)
+
+
+def history(folder):
+    path = folder / "events.json"
+    return json.loads(path.read_text()) if path.exists() else []
+
+
+def event(folder, msg, detail=""):
+    save(folder / "events.json", json.dumps((history(folder) + [[int(time.time()), msg, detail]])[-200:]))
+
+
+def worker(folder, state):
+    backoff = 2
+    while not state["stop"].is_set():
+        child = subprocess.Popen(
+            [BINARY, "-config", str(folder / "config.json")],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            errors="replace",
+        )
+        state["child"] = child
+        if state["stop"].is_set():
+            child.terminate()
+        for line in child.stdout:
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            msg = row.get("msg", "")
+            peer = str(row.get("peer_ski", "")).lower()
+            if msg == "ship started":
+                state["ski"] = row.get("ski")
+                backoff = 2
+            elif msg == "ship peer discovered" and re.fullmatch(SKI, peer):
+                if len(state["peers"]) < 64:
+                    state["peers"][peer] = time.time()
+            elif msg in ("ship connected", "ship disconnected"):
+                state["connected"] = msg == "ship connected"
+                event(folder, msg, peer[:40])
+            elif msg == "LPC decision":
+                event(folder, msg, [row.get("accepted"), row.get("active"), row.get("watts")])
+            elif msg == "lease confirmed":
+                event(folder, msg, [row.get("operation"), row.get("watts")])
+            elif msg == "LPC state":
+                event(folder, msg, [row.get("state"), row.get("cap_w")])
+            elif msg == "plant observation":
+                state["last"] = int(time.time())
+            elif row.get("level") == "ERROR":
+                event(folder, "Bridge error • check locally")
+        child.wait()
+        state["connected"] = False
+        if state["stop"].is_set():
+            break
+        if state["mode"] == "lpc_control":
+            event(folder, "Control stopped • inspect 4108")
+            break
+        if state["stop"].wait(backoff):
+            break
+        backoff = min(120, backoff * 2)
+
+
+def launch(folder):
+    mode = json.loads((folder / "config.json").read_text())["mode"]
+    state = RUN[folder] = dict(mode=mode, stop=threading.Event(), peers={}, connected=False)
+    state["thread"] = threading.Thread(target=worker, args=(folder, state), daemon=True)
+    state["thread"].start()
+
+
+def stop(folder, forget=False):
+    state = RUN.get(folder)
+    if state:
+        state["stop"].set()
+        child = state.get("child")
+        if child and child.poll() is None:
+            child.terminate()
+        state["thread"].join(timeout=12)
+        if state["thread"].is_alive():
+            raise ValueError
+        RUN.pop(folder)
+    if forget:
+        for path in ("config.json", "read.key", "control.key", "status/lpc-status.json"):
+            (folder / path).unlink(missing_ok=True)
+        event(folder, "Stopped • verify release locally")
+
+
+def overview():
+    out = []
+    for folder in sorted(ROOT.iterdir()):
+        if not folder.is_dir():
+            continue
+        state = RUN.get(folder, {})
+        file = folder / "status/lpc-status.json"
+        status = (
+            json.loads(file.read_text()) if file.exists() and time.time() - file.stat().st_mtime < 10 and state else {}
+        )
+        ca = folder / "client-ca.pem"
+        out.append(
+            dict(
+                name=folder.name,
+                mode=state.get("mode", "off"),
+                connected=state.get("connected", False),
+                running=bool(state and state["thread"].is_alive()),
+                last=state.get("last"),
+                ski=state.get("ski"),
+                peers=[k for k, t in state.get("peers", {}).copy().items() if time.time() - t < 300],
+                ca=ca.read_text() if ca.exists() else "",
+                status=status,
+                history=history(folder)[::-1],
+            )
+        )
+    return out
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 8
+
+    def log_message(self, *args):
+        pass
+
+    def send(self, data, content="application/json"):
+        self.send_response(200)
+        self.send_header("Content-Type", content + "; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; style-src 'unsafe-inline'; script-src 'nonce-"
+            + TOKEN
+            + "'; base-uri 'none'; form-action 'none'",
+        )
+        self.end_headers()
+        self.wfile.write(data.encode())
+
+    def do_GET(self):
+        if self.client_address[0] != "172.30.32.2":
+            return self.send_error(403)
+        if self.path == "/state":
+            with LOCK:
+                return self.send(json.dumps(overview()))
+        if self.path.split("?")[0] != "/":
+            return self.send_error(404)
+        self.send(UI.read_text().replace("__TOKEN__", TOKEN), "text/html")
+
+    def do_POST(self):
+        if self.client_address[0] != "172.30.32.2" or self.headers.get("X-Bridge-CSRF") != TOKEN:
+            return self.send_error(403)
+        try:
+            n = int(self.headers["Content-Length"])
+            if not 0 < n <= 32768:
+                raise ValueError
+            data = json.loads(self.rfile.read(n))
+            with LOCK:
+                if self.path == "/plan":
+                    return self.send(json.dumps(plan(data)))
+                if self.path == "/setup":
+                    configure(data)
+                elif self.path == "/stop":
+                    stop(directory(data["name"]), True)
+                elif self.path == "/reset":
+                    folder = directory(data["name"])
+                    if folder in RUN or (folder / "config.json").exists():
+                        raise ValueError
+                    (folder / "ship.pem").unlink(missing_ok=True)
+                    event(folder, "SHIP identity removed")
+                else:
+                    return self.send_error(404)
+            self.send("true")
+        except (ValueError, TypeError, KeyError, OSError, http.client.HTTPException, subprocess.SubprocessError):
+            self.send_error(400)
+
+
+def renew():
+    while True:
+        time.sleep(3600)
+        with LOCK:
+            for folder in RUN:
+                try:
+                    rotate(folder)
+                except (OSError, subprocess.SubprocessError):
+                    event(folder, "Certificate renewal failed")
+
+
+def main():
+    os.umask(0o077)
+    ROOT.mkdir(exist_ok=True)
+    http = ThreadingHTTPServer(("0.0.0.0", 8099), Handler)
+    for config in ROOT.glob("*/config.json"):
+        if json.loads(config.read_text())["mode"] == "lpc_control":
+            stop(config.parent, True)
+        else:
+            launch(config.parent)
+    threading.Thread(target=renew, daemon=True).start()
+    signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=http.shutdown).start())
+    try:
+        http.serve_forever()
+    finally:
+        with LOCK:
+            for folder in list(RUN):
+                stop(folder)
+
+
+if __name__ == "__main__":
+    main()

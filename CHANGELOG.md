@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.3 · 2026-12-25 · Supervisor preview
+
+- Add an admin ingress panel with discovery, multiple isolated plant identities, explicit peer selection, local command history and manual scenario comparisons.
+- Check scoped credentials over HTTPS before starting the app worker. Support client certificates, rotating app client keys and optional HA reporting.
+- Allow a bounded ceiling per acquisition with IDM Heatpump 0.40.0. Keep exact limits by default. Release before selecting a different ceiling. Re-authorize control after an app restart.
+- Lab preview only. No utility controller, real auxiliary heater or physical outage qualification. Stop and verify register 4108 locally before rollback.
+
 ## 0.0.2 · 2026-12-25 · Experimental control preview
 
 - Keep observation as the default. Add separate consent for automatic LPC via Home Assistant 0.39.0-b1 of the IDM integration and register 4108. A low limit can stop the compressor.

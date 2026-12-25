@@ -13,7 +13,7 @@ A separate HTTPS test uses a temporary certificate trusted only by the fixture. 
 
 ## Reproduce
 
-On Linux, use a disposable checkout of the HA integration at `3906ead727acbe7234c15c957bfa5344000b1d84` in `ha-lab/`. Run from the bridge root with Python 3.14, Go, GCC and iproute2. The test namespace has only loopback and a dummy multicast interface.
+On Linux, use a disposable checkout of the HA integration at `8b132b18941d8e23321427594d52d98e48868a62` in `ha-lab/`. Run from the bridge root with Python 3.14, Go, GCC and iproute2. The test namespace has only loopback and a dummy multicast interface.
 
 ```sh
 python3.14 -m venv ha-lab/.venv

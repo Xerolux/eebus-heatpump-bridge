@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EEBUS · Wärmepumpen</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:24px;max-width:1120px;background:#eff4f4;color:#163448;font:15px/1.5 system-ui}h1{font-size:clamp(24px,4vw,36px);letter-spacing:-.04em;margin:8px 0 24px}small{font-weight:bold;letter-spacing:.13em;color:#007469}
+article,details.panel{background:white;border:1px solid #d5e0e2;border-radius:18px;padding:20px;margin-bottom:16px}summary{cursor:pointer;font-size:18px;font-weight:650}p{max-width:76ch}form,section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px}form>p,form>fieldset,form>div,form>h3{grid-column:1/-1;margin:0}fieldset{border:0;padding:0;min-width:0}label{display:block;font-size:14px}button,input,textarea,select{font:inherit;border:1px solid #b1c6cb;border-radius:8px;padding:10px;width:100%;margin-top:5px;color:inherit;background:#f8fbfb}button{background:#006c63;border:0;color:white;cursor:pointer;font-weight:650;width:auto;padding-inline:16px}button:hover{background:#00544d}button.danger{background:#8c3530}input[type=checkbox]{width:auto;margin-right:8px}article section div{background:#f3f8f8;padding:12px;border-radius:10px}b{display:block;font-size:20px;overflow-wrap:anywhere}code,pre{white-space:pre-wrap;overflow-wrap:anywhere}aside{padding:10px;background:#fff0d4;border-radius:8px;color:#7a400c}aside:empty{display:none}output{display:block;margin:12px 0;font-weight:600}details{margin-top:14px}h2{margin:0 0 10px}#notice{position:sticky;top:4px;z-index:1}
+</style>
+<small>XEROLUX　 /　 EEBUS　 0.0.3</small>
+<h1>Wärmepumpen & Netzsteuerung</h1>
+<aside id="notice" role="status"></aside>
+<main id="cards"></main>
+<details class="panel" id="wizard" open><summary>Anlage einrichten</summary>
+<p>Erst suchen, dann den SKI am Gegenüber vergleichen. Vor der Kopplung die Suche stoppen. Der lokale SHIP-Schlüssel bleibt dabei erhalten.</p>
+<form id="setup" autocomplete="off">
+<label>Anlage<input name="name" required pattern="[a-z][a-z0-9_\-]{0,23}" value="wp1"></label>
+<label>Netzwerkschnittstelle<input name="interface" placeholder="z. B. eth0"></label>
+<label>SHIP-Port<input name="port" type="number" value="4712" required></label>
+<label>Betrieb<select name="mode"><option value="discover">1 · Geräte suchen</option><option value="lpc_shadow">2 · Nur beobachten</option><option value="lpc_control">3 · Experimentell steuern</option></select></label>
+<fieldset id="pair" hidden disabled>
+<section>
+<label>Geprüfter Peer-SKI<input list="peers" name="peer" required pattern="[a-f0-9]{40}"><datalist id="peers"></datalist></label>
+<label>Direkte HA-Adresse<input type="url" name="origin" placeholder="https://ha.example.org:8123" required></label>
+<label>Eintrags-ID<input name="entry" required></label>
+<label>Leseschlüssel<input name="read" type="password" required autocomplete="new-password"></label>
+<label>Nennleistung in W<input name="nominal" type="number" value="8000" required></label>
+<label>Obergrenze / Failsafe in W<input name="max" type="number" value="4200" required></label>
+<label>Untergrenze in W · 0 = fest<input name="min" type="number" value="0" required></label>
+<label>Private Server-CA · optional<textarea name="ca" placeholder="PEM-Zertifikat"></textarea></label>
+<label><input name="mtls" type="checkbox">Client-Zertifikat senden</label></section>
+<p>Für mTLS zuerst die öffentliche Client-CA dieser Anlage im HA-Eintrag hinterlegen. Nur eigene Testgeräte verbinden.</p>
+</fieldset>
+<fieldset id="control" disabled hidden>
+<aside>Ein gültiger LPC-Befehl kann den Verdichter stoppen. Bei Verbindungsverlust kann die Begrenzung bestehen bleiben. Vorher mit unabhängiger Messung im Beobachtungsmodus prüfen. Nach Neustart ist eine neue Freigabe nötig.</aside>
+<section><label>Separater Steuerschlüssel<input type="password" name="control" autocomplete="new-password" required></label><label>Mit 4108 bestätigen<input name="consent" required pattern="4108"></label></section>
+</fieldset><div><button>Konfiguration prüfen und starten</button></div>
+</form></details>
+<details class="panel"><summary>Wärmeplanung · Szenarien vergleichen</summary>
+<p>Manuelle Prognose für zwei Stundenfenster. Nur Empfehlungen. Die Batterie zählt mit der nutzbaren Entladeleistung nach Abzug der Reserve. AC THOR zählt getrennt zum Hausverbrauch. Die bivalente Stufe wird vorsorglich mitgerechnet. Die tatsächliche Wirkung von 4108 auf diese Stufe ist offen.</p>
+<form id="planner"></form><output id="result"></output></details>
+<script nonce="__TOKEN__">
+const $=id=>document.getElementById(id),setup=$('setup'),planner=$('planner'),token='__TOKEN__'
+function node(tag,text){const n=document.createElement(tag);n.textContent=text;return n}
+function mode(){for(const [id,show] of [['pair',setup.mode.value!='discover'],['control',setup.mode.value=='lpc_control']])$(id).disabled=$(id).hidden=!show}
+setup.mode.onchange=mode
+async function post(path,data){
+ const r=await fetch('./'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Bridge-CSRF':token},body:JSON.stringify(data)})
+ if(!r.ok)throw Error('Eingaben, Schlüssel, Port und Anlagenstatus prüfen. Vor einer Änderung die laufende Instanz stoppen.')
+ return r.json()
+}
+function inform(e){$('notice').textContent=e.message}
+async function action(op,name){
+ if(!confirm(op=='stop'?'Anlage stoppen und API-Schlüssel entfernen? Danach 4108 am Regler prüfen.':'SHIP-Identität löschen? Danach ist eine neue Kopplung erforderlich.'))return
+ try{await post(op,{name});$('notice').textContent='Lokalen Status und Freigabe am Regler prüfen.';await update()}catch(e){inform(e)}
+}
+function draw(row){
+ let a=document.createElement('article'),s=row.status
+ a.append(node('h2',row.name+'  ·  '+row.mode))
+ if(!row.running||s.register_4108=='unconfirmed')a.append(node('aside','Inaktiv oder unbestätigt • 4108 lokal prüfen'))
+ const grid=node('section','')
+ for(const [name,value] of [['SHIP',row.connected?'Verbunden':'Getrennt'],['LPC',s.state],['Grenze',s.effective_cap_w==null?null:s.effective_cap_w+' W'],['Messwert',s.measured_w==null?null:s.measured_w+' W'],['Heartbeat',s.last_heartbeat?Math.max(0,Math.floor((Date.now()-Date.parse(s.last_heartbeat))/1000))+' s':null],['Vergleich',s.comparison],['Register 4108',s.register_4108],['HA-Abfrage',row.last&&row.mode!='observe_only'?new Date(row.last*1000).toLocaleTimeString():null]]){
+ const cell=node('div',name);cell.append(node('b',value??'—'));grid.append(cell)}
+ a.append(grid,node('p','Lokaler SKI · '+(row.ski||'—')))
+ for(const peer of row.peers){
+ const b=node('button','Prüfen · '+peer);b.onclick=()=>{setup.elements.namedItem('name').value=row.name;setup.mode.value='lpc_shadow';mode();setup.peer.value=peer;$('wizard').open=true;setup.peer.focus()};a.append(b)}
+ for(const [key,title,body] of [['cert','Öffentliche Client-CA',row.ca],['log','Verlauf · letzte 200 Ereignisse',row.history.map(([at,msg,v])=>new Date(at*1000).toLocaleString()+' · '+msg+' '+v).join('\n')]]){
+ const d=node('details','');d.id=key+row.name;d.open=!!$(d.id)?.open;d.append(node('summary',title),node('pre',body));a.append(d)}
+ let active=row.mode!='off',b=node('button',active?'Stoppen & Schlüssel entfernen':'SHIP-Identität zurücksetzen');b.className='danger';b.onclick=()=>action(active?'stop':'reset',row.name);a.append(b)
+ return a
+}
+async function update(){
+ const r=await fetch('./state',{cache:'no-store'});if(!r.ok)throw Error('Status nicht erreichbar')
+ const rows=await r.json()
+ $('cards').replaceChildren(...rows.map(draw))
+ $('peers').replaceChildren(...rows.flatMap(row=>row.peers.map(s=>new Option(s,s))))
+}
+setup.onsubmit=async e=>{e.preventDefault();try{await post('setup',Object.fromEntries(new FormData(setup)));$('notice').textContent='Start angefordert. Verbindung und Messwerte prüfen.';setup.reset();mode();$('wizard').open=false;await update()}catch(e){inform(e)}}
+function input(k,t,v){const l=node('label',t),i=document.createElement('input');i.name=k;i.type=v==null?'checkbox':'number';if(v!=null){i.value=v;i.required=true;i.step='any'}l.append(i);planner.append(l)}
+for(const [k,t,v] of [['pump','WP in W',2000],['bivalent','Bivalente Stufe in W',0],['cap','LPC in W',4200],['outside','Außen in °C',5],['frost','Frostgrenze in °C',0],['demand','Bedarf in kWh bis später',2],['buffer','Wärmevorrat in kWh',4],['minimum','Mindestlauf- oder Sperrzeit in min',10],['elapsed','Davon vergangen in min',10]])input(k,t,v)
+for(const slot of ['now','later']){planner.append(node('h3',slot=='now'?'Jetzt':'Später'));for(const [k,t,v] of [['pv','PV in W',0],['battery','Batterie in W',0],['base','Haus ohne WP und THOR in W',500],['thor','AC THOR in W',0],['price','Preis in ct/kWh',30]])input(k+slot,t,v)}
+for(const [k,t] of [['limited','LPC aktiv'],['defrost','Abtauung'],['fault','Störung'],['dhw','Warmwasser dringend']])input(k,t)
+planner.append(node('button','Fenster vergleichen'))
+planner.onsubmit=async e=>{e.preventDefault();try{$('result').textContent=await post('plan',Object.fromEntries(new FormData(planner)))}catch(e){inform(e)}}
+async function poll(){try{if(!window.getSelection().toString())await update()}catch(e){$('cards').replaceChildren();inform(e)}finally{setTimeout(poll,4000)}}
+poll()
+</script></html>

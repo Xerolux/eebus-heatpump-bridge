@@ -3,6 +3,34 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  supervisor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Test commissioning, key renewal and planning
+        run: |
+          python3 -m unittest discover -s addon
+          node -e "new Function(require('fs').readFileSync('addon/index.html','utf8').split('<script nonce=')[1].split('>').slice(1).join('>').split('</script>')[0])"
+      - name: Exercise Supervisor ingress and two SHIP workers in isolation
+        run: |
+          go build -o "$RUNNER_TEMP/bridge" ./cmd/bridge
+          sudo unshare -n bash -eu -c '
+            ip link set lo up
+            ip link add test0 type dummy
+            ip addr add 192.0.2.1/24 dev test0
+            ip addr add 172.30.32.2/32 dev lo
+            ip link set test0 up
+            exec setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups python3 addon/smoke.py "$1"
+          ' bash "$RUNNER_TEMP/bridge"
+      - name: Build Supervisor app from its own context
+        run: |
+          docker build --tag bridge-app:lab addon
+          docker run --rm --network none --entrypoint python3 bridge-app:lab -c 'import app, planner, ssl'
   simulator:
     runs-on: ubuntu-latest
     steps:
@@ -43,7 +71,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: Xerolux/idm-heatpump-hass
-          ref: 3906ead727acbe7234c15c957bfa5344000b1d84
+          ref: 8b132b18941d8e23321427594d52d98e48868a62
           path: ha-lab
           persist-credentials: false
       - uses: actions/setup-go@v7

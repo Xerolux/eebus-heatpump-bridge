@@ -11,16 +11,20 @@ Die lokale Bridge verbindet die iDM-Leistungsmessung mit einem Energiemanagement
 
 Die aktuelle Version startet im Beobachtungsmodus mit einem Simulator. Sie erfasst periodisch einen konfigurierten Leistungswert und schreibt strukturierte Diagnosemeldungen nach stdout.
 
-## 0.0.2 · Vorabversion für das Labor
+## Home Assistant App
 
-[Download und Prüfsummen](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.2) · [Projektseite](https://xerolux.github.io/eebus-heatpump-bridge/) · [Änderungen](CHANGELOG.md)
+Im App-Store das Repository `https://github.com/Xerolux/eebus-heatpump-bridge` hinzufügen. [Einrichtung, Zertifikate und Testbetrieb](addon/DOCS.md). Die Suche schreibt keine Register. Jede Anlage braucht einen eigenen SHIP-Port und eine separat bestätigte Gegenstelle. Nach einem Neustart die experimentelle Steuerung bewusst neu einrichten.
+
+## 0.0.3 · Vorabversion für das Labor
+
+[Download und Prüfsummen](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.3) · [Projektseite](https://xerolux.github.io/eebus-heatpump-bridge/) · [Änderungen](CHANGELOG.md)
 
 Für Linux x86-64 das Paket `amd64`, für 64-Bit-ARM das Paket `arm64` und jeweils `SHA256SUMS` herunterladen. Im Downloadverzeichnis ausführen, bei ARM64 den Namen anpassen.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf eebus-heatpump-bridge-0.0.2-linux-amd64.tar.gz
-cd eebus-heatpump-bridge-0.0.2-linux-amd64
+tar -xzf eebus-heatpump-bridge-0.0.3-linux-amd64.tar.gz
+cd eebus-heatpump-bridge-0.0.3-linux-amd64
 ./bridge -config config.example.yaml -once
 ```
 
@@ -28,7 +32,7 @@ Nur bei erfolgreicher Prüfsumme fortfahren. Erwartet wird eine simulierte Messu
 
 ## Experimentelle Automatik für Register 4108
 
-Ab [IDM Heatpump 0.39.0-b1](https://github.com/Xerolux/idm-heatpump-hass/releases/tag/v0.39.0-b1) beide Berechtigungen getrennt freigeben. Direkte HTTPS-Verbindung, feste Client-IP und zwei Schlüssel verwenden. Erst im Beobachtungsmodus testen. Für die [Automatik](docs/lpc.md#experimental-automatic-control-of-register-4108) zusätzlich `mode: lpc_control` und `experimental_4108.enabled: true` setzen. Der in HA erlaubte Wattwert muss genau mit `failsafe_w` und dem LPC-Befehl übereinstimmen. Andere aktive Vorgaben werden abgelehnt.
+Ab [IDM Heatpump 0.40.0](https://github.com/Xerolux/idm-heatpump-hass/releases/tag/v0.40.0) beide Berechtigungen getrennt freigeben. Direkte HTTPS-Verbindung, feste Client-IP und zwei Schlüssel verwenden. Erst im Beobachtungsmodus testen. Für die [Automatik](docs/lpc.md#experimental-automatic-control-of-register-4108) zusätzlich `mode: lpc_control` und `experimental_4108.enabled: true` setzen. Ohne Untergrenze muss der Wattwert exakt übereinstimmen. Den optionalen Bereich auf beiden Seiten gleich konfigurieren.
 
 Bei Heartbeat-Ausfall kann die aktive Grenze während der Failsafe-Zeit bestehen bleiben. Bei unterbrochener Kommunikation ist keine automatische Rückstellung garantiert. Bei unklarem Zustand Bridge stoppen, Steuerzugriff widerrufen und Register 4108 am Regler prüfen. Keine automatische Steuerung im Auslieferungszustand.
 
