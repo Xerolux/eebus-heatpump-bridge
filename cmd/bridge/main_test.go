@@ -40,3 +40,29 @@ func TestRejectWriteMode(t *testing.T) {
 		t.Fatal("write mode accepted")
 	}
 }
+
+func TestLPCConfig(t *testing.T) {
+	const valid = `plant_id: demo
+mode: observe_only
+poll_interval: 1s
+simulator: {electrical_power_w: 6500}
+eebus:
+  port: 4712
+  identity_file: .local/ship.pem
+  peer_ski: "0123456789abcdef0123456789abcdef01234567"
+  lpc: {nominal_w: 8000, failsafe_w: 4200, failsafe_duration: 2h}
+`
+	if _, err := readConfig(strings.NewReader(valid)); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range [][2]string{
+		{"simulator: {electrical_power_w: 6500}", "home_assistant: {}"},
+		{"simulator: {electrical_power_w: 6500}", "idm_bridge: {}"},
+		{"0123456789abcdef0123456789abcdef01234567", ""},
+		{"8000", "6000"}, {"4200", "9000"}, {"failsafe_w: 4200,", ""}, {"2h", "25h"}, {"2h", "1h"},
+	} {
+		if _, err := readConfig(strings.NewReader(strings.Replace(valid, change[0], change[1], 1))); err == nil {
+			t.Fatal(change)
+		}
+	}
+}

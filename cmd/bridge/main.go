@@ -63,6 +63,9 @@ func readConfig(input io.Reader) (config, error) {
 		if err := cfg.EEBUS.Validate(); err != nil {
 			return cfg, err
 		}
+		if cfg.EEBUS.LPC != nil && (cfg.Simulator.PowerWatts == nil || *cfg.Simulator.PowerWatts > cfg.EEBUS.LPC.Nominal-cfg.Simulator.ShiftWatts) {
+			return cfg, errors.New("LPC requires a simulator with peak power within nominal_w")
+		}
 	}
 	return cfg, nil
 }

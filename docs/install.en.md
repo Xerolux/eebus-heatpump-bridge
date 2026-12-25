@@ -1,5 +1,7 @@
 # Local installation
 
+[Experimental LPC for isolated simulations](lpc.md) · [Security](../SECURITY.md)
+
 Build and start the default simulator with Docker Compose.
 
 ```sh

@@ -10,6 +10,12 @@ simulator:
 #   identity_file: .local/ship-identity.pem
 #   interfaces: [eth0]
 #   peer_ski: ""
+#   # LPC test network only. Requires the test Energy Guard's peer_ski.
+#   # Never pair with a utility control box. Simulator only.
+#   lpc:
+#     nominal_w: 8000
+#     failsafe_w: 4200
+#     failsafe_duration: 2h
 #   itpcm:
 #     request_timeout: 30s
 #     unsolicited_delay: 10s

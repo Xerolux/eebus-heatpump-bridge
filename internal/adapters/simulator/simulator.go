@@ -16,6 +16,8 @@ type Simulator struct {
 
 	mu       sync.RWMutex
 	schedule []plant.PowerSlot
+	ceiling  plant.Watts
+	limited  bool
 }
 
 var _ plant.Observer = (*Simulator)(nil)
@@ -35,12 +37,24 @@ func (s *Simulator) ReadState(ctx context.Context) (plant.State, error) {
 func (s *Simulator) powerAt(now time.Time) plant.Watts {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	power := s.Power
 	for _, slot := range s.schedule {
 		if !now.Before(slot.Start) && now.Before(slot.End) {
-			return slot.Power
+			power = slot.Power
+			break
 		}
 	}
-	return s.Power
+	if s.limited {
+		return min(power, s.ceiling)
+	}
+	return power
+}
+
+// SetCeiling caps the observed load without changing the underlying ITPCM plan.
+func (s *Simulator) SetCeiling(w plant.Watts, active bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ceiling, s.limited = w, active
 }
 
 func (s *Simulator) SimulationFlex() (baseline, shift plant.Watts, capacity int) {

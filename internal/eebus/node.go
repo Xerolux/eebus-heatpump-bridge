@@ -21,6 +21,7 @@ import (
 )
 
 type Config struct {
+	LPC          *LPCConfig   `yaml:"lpc"`
 	Port         int          `yaml:"port"`
 	IdentityFile string       `yaml:"identity_file"`
 	PeerSKI      string       `yaml:"peer_ski"`
@@ -46,6 +47,11 @@ func (c Config) Validate() error {
 		ski, err := hex.DecodeString(c.PeerSKI)
 		if err != nil || len(ski) != 20 {
 			return errors.New("eebus.peer_ski must be a 40-digit hexadecimal SHIP SKI")
+		}
+	}
+	if c.LPC != nil {
+		if c.PeerSKI == "" || c.LPC.Nominal < 1 || c.LPC.Nominal > 1000000000 || c.LPC.Failsafe == nil || *c.LPC.Failsafe < 0 || *c.LPC.Failsafe > c.LPC.Nominal || c.LPC.Hold < 2*time.Hour || c.LPC.Hold > 24*time.Hour {
+			return errors.New("LPC requires peer_ski, nominal_w (1..1000000000), failsafe_w (0..nominal_w) and failsafe_duration (2h..24h)")
 		}
 	}
 	if c.ITPCM != nil {
@@ -123,6 +129,13 @@ func startNode(cfg Config, id string, logger *slog.Logger, cem bool, observer pl
 			}
 		}
 	}
+	var control *lpcServer
+	if cfg.LPC != nil {
+		control, err = installLPC(node, cfg, observer, logger)
+		if err != nil {
+			return nil, err
+		}
+	}
 	node.SetAutoAccept(false)
 	node.UserIsAbleToApproveOrCancelPairingRequests(false)
 	if err := node.LocalDevice().Events().Subscribe(handler); err != nil {
@@ -139,7 +152,7 @@ func startNode(cfg Config, id string, logger *slog.Logger, cem bool, observer pl
 		return nil, err
 	}
 	logger.Info("ship started", "ski", node.LocalService().SKI(), "port", cfg.Port, "peer_configured", peer != "")
-	if committed == nil {
+	if committed == nil && control == nil {
 		return node.Shutdown, nil
 	}
 	done, stopped := make(chan struct{}), make(chan struct{})
@@ -152,7 +165,12 @@ func startNode(cfg Config, id string, logger *slog.Logger, cem bool, observer pl
 			case <-done:
 				return
 			case <-ticker.C:
-				committed.tick()
+				if committed != nil {
+					committed.tick()
+				}
+				if control != nil {
+					control.tick()
+				}
 			}
 		}
 	}()

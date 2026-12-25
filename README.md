@@ -1,7 +1,15 @@
 # EEBUS Heat Pump Bridge
 
 [English installation guide](docs/install.en.md)
-Eigenständiger lokaler Dienst für die geplante ITPCM-Anbindung von IDM-Wärmepumpen an ein HEMS. Die aktuelle Version startet im Beobachtungsmodus mit einem Simulator. Sie erfasst periodisch einen konfigurierten Leistungswert und schreibt strukturierte Diagnosemeldungen nach stdout.
+
+[![CI](https://github.com/Xerolux/eebus-heatpump-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/Xerolux/eebus-heatpump-bridge/actions/workflows/ci.yml) · [MIT](LICENSE) · [Diskussionen](https://github.com/Xerolux/eebus-heatpump-bridge/discussions) · [IDM Heatpump](https://github.com/Xerolux/idm-heatpump-hass)
+
+Die lokale Bridge verbindet die iDM-Leistungsmessung mit einem Energiemanagementsystem. ITPCM plant den Verbrauch anhand von Tarifen. Mit [LPC](docs/lpc.md) lässt sich eine Leistungsbegrenzung für §14a-Szenarien im Simulator testen.
+
+> [!WARNING]
+> Nur im isolierten Testnetz mit einem Test-Energy-Guard koppeln. Eine LPC-Bestätigung gilt ausschließlich für die Simulation. Die Bridge steuert keine reale Wärmepumpe und ist keine geprüfte §14a-Lösung.
+
+Die aktuelle Version startet im Beobachtungsmodus mit einem Simulator. Sie erfasst periodisch einen konfigurierten Leistungswert und schreibt strukturierte Diagnosemeldungen nach stdout.
 
 ## Start
 
