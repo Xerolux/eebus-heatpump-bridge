@@ -11,26 +11,32 @@ Die lokale Bridge verbindet die iDM-Leistungsmessung mit einem Energiemanagement
 
 Die aktuelle Version startet im Beobachtungsmodus mit einem Simulator. Sie erfasst periodisch einen konfigurierten Leistungswert und schreibt strukturierte Diagnosemeldungen nach stdout.
 
+## Wo sind die Einstellungen?
+
+In Home Assistant die Weboberfläche der App öffnen. Unter **Anlage einrichten → Betrieb** zwischen Suche, lokalem Lesen, Beobachten und experimenteller Steuerung wählen. Der Supervisor-Konfigurationsreiter bleibt leer. Im lokalen Lesemodus ist keine SHIP-Kopplung nötig. Für eine Kopplung den SKI des Partners prüfen. Erst die Steuerung benötigt einen separaten Steuerschlüssel.
+
+**Netzsignale haben Vorrang.** Ab 0.0.7 sendet ein lokaler Stopp keinen Freigabebefehl. Die verbleibende HA-Laufzeit gilt weiter. Ohne Erneuerung versucht HA nach fünf Minuten die Freigabe. Für Schutz beim Neuladen iDM Heatpump ab 0.41.1 verwenden. Die Bridge ist ein Laborprojekt ohne Nachweis der Netzkonformität.
+
 ## Umzug der Live-Prognose
 
 Ab 0.0.6 beendet die Bridge die Prognoseberechnung auch bei bestehenden Installationen. SHIP, SPINE, LPC und Schlüsselwechsel bleiben getrennt. Alte Wetterdaten im 14-Tage-Rückblick rechtzeitig über „Alte Prognosen exportieren“ sichern. Die Datei enthält private Messwerte.
 
-Den [iDM Smart Energy Optimizer](https://xerolux.github.io/idm-heatpump-hass/docs/de/configuration/#idm-smart-energy-optimizer) ab iDM Heatpump 0.41.0 separat aktivieren und die bisherige Prognosefreigabe entziehen. Frühes Experiment, standardmäßig aus. Nur Beobachtung. Die neue Funktion benötigt keine Bridge.
+Den [iDM Predictive Advisor](https://xerolux.github.io/idm-heatpump-hass/docs/de/configuration/#idm-predictive-advisor) ab iDM Heatpump 0.41.1 separat aktivieren und die bisherige Prognosefreigabe entziehen. Frühes Experiment, standardmäßig aus. Nur Beobachtung. Die neue Funktion benötigt keine Bridge.
 
 ## Home Assistant App
 
 Im App-Store das Repository `https://github.com/Xerolux/eebus-heatpump-bridge` hinzufügen. [Einrichtung, Zertifikate und Testbetrieb](addon/DOCS.md). Die Suche schreibt keine Register. Jede Anlage braucht einen eigenen SHIP-Port und eine separat bestätigte Gegenstelle. Nach einem Neustart die experimentelle Steuerung bewusst neu einrichten.
 
-## 0.0.6 · Vorabversion für das Labor
+## 0.0.7 · Vorabversion für das Labor
 
-[Download und Prüfsummen](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.6) · [Projektseite](https://xerolux.github.io/eebus-heatpump-bridge/) · [Änderungen](CHANGELOG.md)
+[Download und Prüfsummen](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.7) · [Projektseite](https://xerolux.github.io/eebus-heatpump-bridge/) · [Änderungen](CHANGELOG.md)
 
 Für Linux x86-64 das Paket `amd64`, für 64-Bit-ARM das Paket `arm64` und jeweils `SHA256SUMS` herunterladen. Im Downloadverzeichnis ausführen, bei ARM64 den Namen anpassen.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf eebus-heatpump-bridge-0.0.6-linux-amd64.tar.gz
-cd eebus-heatpump-bridge-0.0.6-linux-amd64
+tar -xzf eebus-heatpump-bridge-0.0.7-linux-amd64.tar.gz
+cd eebus-heatpump-bridge-0.0.7-linux-amd64
 ./bridge -config config.example.yaml -once
 ```
 
@@ -148,6 +154,6 @@ Beide Prozesse können mit `eebus.interfaces` bzw. `-interface` dieselbe Multica
 
 ## 14 Tage im Rückblick
 
-Über „14 Tage · Prognose und tatsächliche Eingriffe“ in der Anlagenkarte einen Tag auswählen. Die Stundenleiste zeigt vollständige, lückenhafte und fehlende Berechnungen. Einträge aufklappen, um Messwerte, Wetterfenster, Tarifverfügbarkeit und die Begründung zu sehen. Wetterfenster sind Modellschätzungen. Aus fehlenden Daten lassen sich weder Stillstand noch Einsparungen ableiten.
+Über „14 Tage · Signale und Eingriffe“ in der Anlagenkarte einen Tag auswählen. Die Stundenleiste zeigt vollständige, lückenhafte und fehlende Berechnungen. Einträge aufklappen, um Messwerte, Wetterfenster, Tarifverfügbarkeit und die Begründung zu sehen. Wetterfenster sind Modellschätzungen. Aus fehlenden Daten lassen sich weder Stillstand noch Einsparungen ableiten.
 
 Die reine Prognose löst keine Befehle aus. Eine angenommene LPC-Anfrage kann auch eine Simulation sein. Separat bestätigte Begrenzungen, Verlängerungen und Freigaben werden deshalb einzeln gezählt. Der Bericht erfasst keine fremden Automationen oder Eingriffe am Regler. Die Anzeige nutzt die Zeitzone des Browsers. Bis zu 30.000 Einträge je Anlage bleiben höchstens 14 Tage im sichtbaren Journal. Die letzten 200 Betriebsereignisse existieren zusätzlich im lokalen Verlauf. Sicherungen vertraulich behandeln.

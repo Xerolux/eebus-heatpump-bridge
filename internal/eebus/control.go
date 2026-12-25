@@ -82,7 +82,6 @@ func (s *lpcServer) shutdown() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.closing = true
-	if s.writer != nil && s.owned && !s.fault {
-		s.command("release", time.Now())
-	}
+	// A local stop is not a withdrawal from the peer. Keep the remaining
+	// HA lease intact and let its existing timeout handle lost renewal.
 }

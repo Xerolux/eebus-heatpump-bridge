@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.7 · 2026-12-25 · Preserve active leases
+
+- Local shutdown stops renewals without sending an early release. Existing protocol withdrawal and timeout behavior remain in place. Use IDM Heatpump 0.41.1 or newer for reload protection.
+- Explain commissioning modes in the app and clarify that local reads need no SHIP peer. The app remains experimental and defaults to discovery.
+
 ## 0.0.6 · 2026-12-25 · Native forecast handoff
 
 - Stop forecasting in the Supervisor app even if previously enabled. Export older observations from the journal before the 14-day window expires. Keep key renewal and protocol handling independent.

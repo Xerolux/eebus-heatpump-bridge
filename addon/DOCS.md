@@ -1,10 +1,16 @@
-# EEBUS Heat Pump Bridge · 0.0.6
+# EEBUS Heat Pump Bridge · 0.0.7
+
+## Wo sind die Einstellungen?
+
+In Home Assistant die Weboberfläche der App öffnen. Unter **Anlage einrichten → Betrieb** zwischen Suche, lokalem Lesen, Beobachten und experimenteller Steuerung wählen. Der Supervisor-Konfigurationsreiter bleibt leer. Im lokalen Lesemodus ist keine SHIP-Kopplung nötig. Für eine Kopplung den SKI des Partners prüfen. Erst die Steuerung benötigt einen separaten Steuerschlüssel.
+
+**Netzsignale haben Vorrang.** Ab 0.0.7 sendet ein lokaler Stopp keinen Freigabebefehl. Die verbleibende HA-Laufzeit gilt weiter. Ohne Erneuerung versucht HA nach fünf Minuten die Freigabe. Für Schutz beim Neuladen iDM Heatpump ab 0.41.1 verwenden. Die Bridge ist ein Laborprojekt ohne Nachweis der Netzkonformität.
 
 ## Umzug der Live-Prognose
 
 Ab 0.0.6 beendet die Bridge die Prognoseberechnung auch bei bestehenden Installationen. SHIP, SPINE, LPC und Schlüsselwechsel bleiben getrennt. Alte Wetterdaten im 14-Tage-Rückblick rechtzeitig über „Alte Prognosen exportieren“ sichern. Die Datei enthält private Messwerte.
 
-Den [iDM Smart Energy Optimizer](https://xerolux.github.io/idm-heatpump-hass/docs/de/configuration/#idm-smart-energy-optimizer) ab iDM Heatpump 0.41.0 separat aktivieren und die bisherige Prognosefreigabe entziehen. Frühes Experiment, standardmäßig aus. Nur Beobachtung. Die neue Funktion benötigt keine Bridge.
+Den [iDM Predictive Advisor](https://xerolux.github.io/idm-heatpump-hass/docs/de/configuration/#idm-predictive-advisor) ab iDM Heatpump 0.41.1 separat aktivieren und die bisherige Prognosefreigabe entziehen. Frühes Experiment, standardmäßig aus. Nur Beobachtung. Die neue Funktion benötigt keine Bridge.
 
 ## Schlüsselwechsel
 
@@ -32,6 +38,6 @@ Der Vergleich verwendet die gemeldete WP-Leistung. Der bivalente Heizstab brauch
 
 ## 14 Tage im Rückblick
 
-Über „14 Tage · Prognose und tatsächliche Eingriffe“ in der Anlagenkarte einen Tag auswählen. Die Stundenleiste zeigt vollständige, lückenhafte und fehlende Berechnungen. Einträge aufklappen, um Messwerte, Wetterfenster, Tarifverfügbarkeit und die Begründung zu sehen. Wetterfenster sind Modellschätzungen. Aus fehlenden Daten lassen sich weder Stillstand noch Einsparungen ableiten.
+Über „14 Tage · Signale und Eingriffe“ in der Anlagenkarte einen Tag auswählen. Die Stundenleiste zeigt vollständige, lückenhafte und fehlende Berechnungen. Einträge aufklappen, um Messwerte, Wetterfenster, Tarifverfügbarkeit und die Begründung zu sehen. Wetterfenster sind Modellschätzungen. Aus fehlenden Daten lassen sich weder Stillstand noch Einsparungen ableiten.
 
 Die reine Prognose löst keine Befehle aus. Eine angenommene LPC-Anfrage kann auch eine Simulation sein. Separat bestätigte Begrenzungen, Verlängerungen und Freigaben werden deshalb einzeln gezählt. Der Bericht erfasst keine fremden Automationen oder Eingriffe am Regler. Die Anzeige nutzt die Zeitzone des Browsers. Bis zu 30.000 Einträge je Anlage bleiben höchstens 14 Tage im sichtbaren Journal. Die letzten 200 Betriebsereignisse existieren zusätzlich im lokalen Verlauf. Sicherungen vertraulich behandeln.
