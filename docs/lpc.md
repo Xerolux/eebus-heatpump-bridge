@@ -4,6 +4,43 @@ The bridge implements an experimental EEBUS Limitation of Power Consumption (LPC
 
 The simulator accepts whole watts only. A rejected request leaves the current ceiling and deadline in place. A SHIP disconnect invalidates the session heartbeat immediately. The original 120-second watchdog continues running from the last trusted heartbeat. Reconnection alone cannot authorize a command. The new session must supply its own heartbeat.
 
+## Experimental automatic control of register 4108
+
+**Off by default.** Use only with a trusted test Energy Guard, independent metering and local access to the controller. A low limit can stop the compressor for several minutes. This mode can write a real heat pump through Home Assistant. It has no certification or device-side release guarantee. Leave the sample configuration unchanged for simulation.
+
+1. Install [IDM Heatpump 0.39.0-b1](https://github.com/Xerolux/idm-heatpump-hass/releases/tag/v0.39.0-b1) or a compatible version. Follow the [HA instructions](https://xerolux.github.io/idm-heatpump-hass/docs/configuration/#experimental-local-bridge-api). Enable both permissions separately. Restrict control to the bridge IP. Choose the one permitted limit in HA. Verify that register 4108 is free (−1 kW).
+2. Create private directories with `mkdir -p -m 700 .local .local/status`. Put the two different keys in owner-only regular files (0600) outside the status directory. Keep the identity, keys and configuration private. Require direct HTTPS with a matching hostname. For a private CA, add `ca_file` beneath `experimental_4108` with its public PEM certificate. Never disable verification.
+3. Start with `lpc_shadow` to validate the peer and measurements. Stop it before changing to this separate continuous configuration. Replace the sample identities, network interface, host and values. The control client does not accept a generic HA token or a technician code.
+
+```yaml
+plant_id: supervised-test
+mode: lpc_control
+poll_interval: 5s
+idm_bridge:
+  url: https://ha.example.invalid:8123
+  entry_id: REPLACE_WITH_ENTRY_ID
+  key_file: .local/read.key
+experimental_4108:
+  enabled: true
+  control_key_file: .local/control.key
+eebus:
+  port: 4712
+  interfaces: [test0]
+  identity_file: .local/ship.pem
+  peer_ski: "REPLACE_WITH_VERIFIED_PEER_SKI"
+  lpc:
+    nominal_w: 8000
+    failsafe_w: 4200
+    failsafe_duration: 2h
+    status_dir: .local/status
+```
+
+Only the exact whole-watt ceiling agreed by HA and `failsafe_w` is accepted (1000–20000 W and at most nominal power). Zero, different wattages and positive durations below ten seconds are rejected. An inactive command releases the bridge lease. ITPCM and one-shot operation are excluded. Startup alone never writes. A fresh power observation and heartbeat are required before acquisition. HA uses a five-minute lease and verifies the register. A positive response confirms register readback only. Check actual power separately.
+
+The bridge renews every minute with fresh observations. Losing heartbeat during a limit retains that same ceiling through the configured failsafe period, subject to HA connectivity and observations. Without fresh samples it withholds renewal. Expiry, explicit release and orderly shutdown attempt release of the owned lease. With an uncertain HA result the bridge blocks further commands until inspection and restart. A failed connection may leave the limit active. HA attempts release when renewal stops. **Verify 4108 locally** before restart, rollback or removal. To intervene stop the bridge and revoke control in HA.
+
+In `lpc-status.json`, `simulated` and `shadow` are false. `register_4108` is `idle`, `lease_confirmed` or `unconfirmed`. A confirmed lease describes the last acknowledgement. Local changes may occur before the next renewal. Ignore stale status files. No active limit is inferred from startup, a stale sample or an uncertain transaction.
+
 ## Navigator 10 field observation
 
 An owner-authorized direct Modbus test on one AERO ALM 6–15 on 2026-12-25 ran independently of SHIP, SPINE and this bridge. FC16 set register 4108 in kW and FC04 verified the returned value. At 4.2 kW, consumption stayed at 1.18–1.19 kW. At 1.0 kW the compressor stopped within seconds despite heat demand. A separate meter dropped from 1366 to 71 W. The original −1 kW was restored after roughly four seconds and verified repeatedly. The compressor restarted automatically about eleven minutes later.
@@ -92,6 +129,6 @@ The [isolated HA test](../lab/README.md) separately exercises the number service
 - Initial control and recovery require a heartbeat followed by a write within 60 seconds. A missing heartbeat for 120 seconds during control activates the local failsafe ceiling. After the configured minimum (2–24 hours), autonomous operation resumes if control has not recovered. Remote changes to these settings are denied.
 - Use complete commands with an explicit active flag and watts. An active zero means zero watts. Inactive releases the cap. A positive duration sets expiry. For indefinite operation clear any previous duration. The stack exposes omitted and zero durations identically in pending writes. Partial-field writes are outside the tested profile.
 - The simulator rejects fractional watts. It caps the current ITPCM slot without rewriting the advertised plan or compensating for lost energy. Timer transitions are checked every second and on incoming commands. JSON logs describe state, cap and deadline. Retention is the operator's responsibility.
-- The configuration has a single trusted peer. Both test peers use Enbility. Independent controller interoperability, physical enforcement including auxiliary heaters, measurement verification, durable audit and regulatory acceptance remain open. Ordinary observation rejects LPC. The optional shadow mode below only compares samples. The shipped bridge never sends Modbus commands.
+- The configuration has a single trusted peer. Both test peers use Enbility. Independent controller interoperability, physical enforcement including auxiliary heaters, measurement verification, durable audit and regulatory acceptance remain open. Ordinary observation rejects LPC. The optional shadow mode below only compares samples. Only the separate control mode requests a write via Home Assistant.
 
 See [EEBUS LPC v1.0.0, sections 2.3 and 3](https://www.eebus.org/wp-content/uploads/2023/04/EEBus_UC_TS_LimitationOfPowerConsumption_V1.0.0_public.pdf) and [the Bundesnetzagentur determination, Annex 1](https://www.bundesnetzagentur.de/DE/Beschlusskammern/1_GZ/BK6-GZ/2022/BK6-22-300/Beschluss/BK6-22-300_Beschluss_Anlage1.pdf?__blob=publicationFile&v=1).

@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: Xerolux/idm-heatpump-hass
-          ref: 7e4080674cf9f7c42f79f78fcae3ba1f57139473
+          ref: 3906ead727acbe7234c15c957bfa5344000b1d84
           path: ha-lab
           persist-credentials: false
       - uses: actions/setup-go@v7

@@ -30,3 +30,13 @@ func (s *Shadow) Latest() State {
 	defer s.mu.RUnlock()
 	return s.latest
 }
+
+// LimitWriter authorizes only the preselected HA ceiling on register 4108.
+type LimitWriter interface {
+	Command(operation string, watts Watts) error
+}
+
+type Controlled struct {
+	*Shadow
+	Writer LimitWriter
+}

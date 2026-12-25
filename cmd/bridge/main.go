@@ -21,12 +21,13 @@ import (
 )
 
 type config struct {
-	IDM           *homeassistant.IDMConfig `yaml:"idm_bridge"`
-	HomeAssistant *homeassistant.Config    `yaml:"home_assistant"`
-	EEBUS         *eebus.Config            `yaml:"eebus"`
-	PlantID       string                   `yaml:"plant_id"`
-	Mode          string                   `yaml:"mode"`
-	PollInterval  time.Duration            `yaml:"poll_interval"`
+	Control       *homeassistant.ControlConfig `yaml:"experimental_4108"`
+	IDM           *homeassistant.IDMConfig     `yaml:"idm_bridge"`
+	HomeAssistant *homeassistant.Config        `yaml:"home_assistant"`
+	EEBUS         *eebus.Config                `yaml:"eebus"`
+	PlantID       string                       `yaml:"plant_id"`
+	Mode          string                       `yaml:"mode"`
+	PollInterval  time.Duration                `yaml:"poll_interval"`
 	Simulator     struct {
 		PowerWatts      *plant.Watts `yaml:"electrical_power_w"`
 		ShiftWatts      plant.Watts  `yaml:"shift_w"`
@@ -45,8 +46,8 @@ func readConfig(input io.Reader) (config, error) {
 	if err := decoder.Decode(&extra); err != io.EOF {
 		return cfg, errors.New("expected exactly one YAML document")
 	}
-	if cfg.PlantID == "" || (cfg.Mode != "observe_only" && cfg.Mode != "lpc_shadow") || cfg.PollInterval <= 0 {
-		return cfg, errors.New("plant_id, mode observe_only or lpc_shadow and positive poll_interval are required")
+	if cfg.PlantID == "" || (cfg.Mode != "observe_only" && cfg.Mode != "lpc_shadow" && cfg.Mode != "lpc_control") || cfg.PollInterval <= 0 {
+		return cfg, errors.New("plant_id, mode observe_only, lpc_shadow or lpc_control and positive poll_interval are required")
 	}
 	if (cfg.HomeAssistant != nil && (cfg.Simulator.PowerWatts != nil || cfg.IDM != nil)) || (cfg.IDM != nil && cfg.Simulator.PowerWatts != nil) {
 		return cfg, errors.New("configure one observation source")
@@ -60,14 +61,23 @@ func readConfig(input io.Reader) (config, error) {
 			(cfg.Simulator.ShiftWatts == 0) != (cfg.Simulator.StorageQuarters == 0)) {
 		return cfg, errors.New("simulator flexibility requires shift_w within baseline power and storage_quarters between 1 and 96")
 	}
-	if cfg.Mode == "lpc_shadow" && (cfg.IDM == nil || cfg.EEBUS == nil || cfg.EEBUS.LPC == nil || cfg.EEBUS.LPC.StatusDir == "" || cfg.EEBUS.ITPCM != nil || cfg.PollInterval > time.Minute) {
+	if cfg.Mode != "lpc_control" && cfg.Control != nil {
+		return cfg, errors.New("experimental_4108 requires lpc_control")
+	}
+	if cfg.Mode == "lpc_control" && (cfg.Control == nil || !cfg.Control.Enabled || cfg.Control.KeyFile == "" || cfg.PollInterval > 10*time.Second || cfg.PollInterval < time.Second) {
+		return cfg, errors.New("lpc_control requires experimental_4108.enabled, control_key_file and 1s..10s polling")
+	}
+	if cfg.Mode != "observe_only" && (cfg.IDM == nil || cfg.EEBUS == nil || cfg.EEBUS.LPC == nil || cfg.EEBUS.LPC.StatusDir == "" || cfg.EEBUS.ITPCM != nil || cfg.PollInterval > time.Minute) {
 		return cfg, errors.New("lpc_shadow requires idm_bridge, LPC with status_dir, poll_interval <= 1m and no ITPCM")
 	}
 	if cfg.EEBUS != nil {
 		if err := cfg.EEBUS.Validate(); err != nil {
 			return cfg, err
 		}
-		if cfg.Mode != "lpc_shadow" && cfg.EEBUS.LPC != nil && (cfg.Simulator.PowerWatts == nil || *cfg.Simulator.PowerWatts > cfg.EEBUS.LPC.Nominal-cfg.Simulator.ShiftWatts) {
+		if cfg.Mode == "lpc_control" && (*cfg.EEBUS.LPC.Failsafe < 1000 || *cfg.EEBUS.LPC.Failsafe > 20000) {
+			return cfg, errors.New("control requires failsafe_w matching the authorized HA limit (1000..20000)")
+		}
+		if cfg.Mode == "observe_only" && cfg.EEBUS.LPC != nil && (cfg.Simulator.PowerWatts == nil || *cfg.Simulator.PowerWatts > cfg.EEBUS.LPC.Nominal-cfg.Simulator.ShiftWatts) {
 			return cfg, errors.New("LPC requires a simulator with peak power within nominal_w")
 		}
 	}
@@ -105,7 +115,7 @@ func run(ctx context.Context, path string, once bool, logger *slog.Logger) error
 			StorageQuarters: cfg.Simulator.StorageQuarters,
 		}
 	}
-	if cfg.Mode == "lpc_shadow" {
+	if cfg.Mode != "observe_only" {
 		if once {
 			return errors.New("lpc_shadow requires continuous operation")
 		}
@@ -117,7 +127,20 @@ func run(ctx context.Context, path string, once bool, logger *slog.Logger) error
 		if info, err := os.Stat(target); err == nil && os.SameFile(info, key) {
 			return errors.New("LPC status and IDM key must use different files")
 		}
-		observer = &plant.Shadow{Observer: observer}
+		shadow := &plant.Shadow{Observer: observer}
+		if cfg.Mode == "lpc_control" {
+			writer, err := homeassistant.NewControl(*cfg.IDM, *cfg.Control, observer.(*homeassistant.Observer), cfg.EEBUS.LPC.StatusDir)
+			if err != nil {
+				return err
+			}
+			if _, err := shadow.ReadState(ctx); err != nil {
+				return errors.New("cannot establish initial HA power observation")
+			}
+			observer = &plant.Controlled{Shadow: shadow, Writer: writer}
+			logger.Warn("experimental LPC control enabled: can stop the compressor", "authorized_w", *cfg.EEBUS.LPC.Failsafe)
+		} else {
+			observer = shadow
+		}
 	}
 	if cfg.EEBUS != nil && !once {
 		stop, err := eebus.StartWithObserver(*cfg.EEBUS, cfg.PlantID, logger, observer)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.2 · 2026-12-25 · Experimental control preview
+
+- Keep observation as the default. Add separate consent for automatic LPC via Home Assistant 0.39.0-b1 of the IDM integration and register 4108. A low limit can stop the compressor.
+- Support verified HTTPS, separate read and control keys, a fixed approved wattage and session-bound renewal. Verify release locally before rollback.
+- Preserve startup and fallback ceilings after invalid commands. Require a fresh heartbeat after disconnect. Test the actual 120-second outage, shadow operation and automatic control with a simulated Navigator.
+- Physical coverage of auxiliary heaters and independent controller interoperability remain open.
+
 ## 0.0.1 · 2026-12-25 · Laboratory preview
 
 - Start in observation mode with a 1500 W simulator. Read real measurements through the optional Home Assistant or compatible iDM adapter. Keep credentials in local files.

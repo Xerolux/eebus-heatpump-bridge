@@ -9,11 +9,11 @@ The CI job `idm-lab` tests the Go bridge with a real Home Assistant runtime and 
 
 The test helper holds its baseline in memory. It is not a production control service. Other registers and model discovery use the HA smoke-test fixtures. Both EEBUS peers use Enbility. Physical power, heater coverage, reboot behaviour and independent interoperability remain unverified.
 
-A separate HTTPS test uses a temporary certificate trusted only by the fixture. The HA options flow issues an independent control key for loopback. The fixture checks the default denial, rejects a missing key, forwarded and browser requests, an unauthorized wattage and a replay. It verifies a single 3200 W write across a renewal, then release to −1 kW and key revocation. The Go observer never receives the control key.
+A separate HTTPS test uses a temporary certificate trusted only by the fixture. The HA options flow issues an independent control key for loopback. The fixture checks the default denial, rejects a missing key, forwarded and browser requests, an unauthorized wattage and a replay. It verifies a single 3200 W write across a renewal, then release to −1 kW and key revocation. The observer never receives the control key. A separate automatic trial connects the test Guard to the Go bridge and verifies that a 1000 W request is denied, 3200 W reaches the Modbus responder through HA over HTTPS and both explicit release and a separate 12-second command expiry restore −1 kW.
 
 ## Reproduce
 
-On Linux, use a disposable checkout of the HA integration at `7e4080674cf9f7c42f79f78fcae3ba1f57139473` in `ha-lab/`. Run from the bridge root with Python 3.14, Go, GCC and iproute2. The test namespace has only loopback and a dummy multicast interface.
+On Linux, use a disposable checkout of the HA integration at `3906ead727acbe7234c15c957bfa5344000b1d84` in `ha-lab/`. Run from the bridge root with Python 3.14, Go, GCC and iproute2. The test namespace has only loopback and a dummy multicast interface.
 
 ```sh
 python3.14 -m venv ha-lab/.venv

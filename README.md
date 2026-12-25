@@ -7,24 +7,30 @@
 Die lokale Bridge verbindet die iDM-Leistungsmessung mit einem Energiemanagementsystem. ITPCM plant den Verbrauch anhand von Tarifen. Mit [LPC](docs/lpc.md) lässt sich eine Leistungsbegrenzung für §14a-Szenarien im Simulator testen.
 
 > [!WARNING]
-> Nur im isolierten Testnetz mit einem Test-Energy-Guard koppeln. Eine LPC-Bestätigung gilt ausschließlich für die Simulation. Die Bridge steuert keine reale Wärmepumpe und ist keine geprüfte §14a-Lösung.
+> Nur im isolierten Testnetz mit einem Test-Energy-Guard koppeln. Der optionale Modus `lpc_control` kann die Wärmepumpe über Home Assistant begrenzen und den Verdichter stoppen. Er ist standardmäßig aus. Keine geprüfte §14a-Lösung.
 
 Die aktuelle Version startet im Beobachtungsmodus mit einem Simulator. Sie erfasst periodisch einen konfigurierten Leistungswert und schreibt strukturierte Diagnosemeldungen nach stdout.
 
-## 0.0.1 · Vorabversion für das Labor
+## 0.0.2 · Vorabversion für das Labor
 
-[Download und Prüfsummen](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.1) · [Projektseite](https://xerolux.github.io/eebus-heatpump-bridge/) · [Änderungen](CHANGELOG.md)
+[Download und Prüfsummen](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.2) · [Projektseite](https://xerolux.github.io/eebus-heatpump-bridge/) · [Änderungen](CHANGELOG.md)
 
 Für Linux x86-64 das Paket `amd64`, für 64-Bit-ARM das Paket `arm64` und jeweils `SHA256SUMS` herunterladen. Im Downloadverzeichnis ausführen, bei ARM64 den Namen anpassen.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf eebus-heatpump-bridge-0.0.1-linux-amd64.tar.gz
-cd eebus-heatpump-bridge-0.0.1-linux-amd64
+tar -xzf eebus-heatpump-bridge-0.0.2-linux-amd64.tar.gz
+cd eebus-heatpump-bridge-0.0.2-linux-amd64
 ./bridge -config config.example.yaml -once
 ```
 
 Nur bei erfolgreicher Prüfsumme fortfahren. Erwartet wird eine simulierte Messung von 1500 W. Das Paket läuft als eigener Prozess. Eine Installation über den Home Assistant App Store ist nicht enthalten. Die lokale API für iDM-Messwerte setzt eine kompatible Gegenstelle voraus. Für die HA-Standardinstallation den [HA-Lesezugriff](docs/install.en.md) verwenden. Netzwerk-PIN und Fachmanncode gehören weder in die Bridge noch in die Konfiguration.
+
+## Experimentelle Automatik für Register 4108
+
+Ab [IDM Heatpump 0.39.0-b1](https://github.com/Xerolux/idm-heatpump-hass/releases/tag/v0.39.0-b1) beide Berechtigungen getrennt freigeben. Direkte HTTPS-Verbindung, feste Client-IP und zwei Schlüssel verwenden. Erst im Beobachtungsmodus testen. Für die [Automatik](docs/lpc.md#experimental-automatic-control-of-register-4108) zusätzlich `mode: lpc_control` und `experimental_4108.enabled: true` setzen. Der in HA erlaubte Wattwert muss genau mit `failsafe_w` und dem LPC-Befehl übereinstimmen. Andere aktive Vorgaben werden abgelehnt.
+
+Bei Heartbeat-Ausfall kann die aktive Grenze während der Failsafe-Zeit bestehen bleiben. Bei unterbrochener Kommunikation ist keine automatische Rückstellung garantiert. Bei unklarem Zustand Bridge stoppen, Steuerzugriff widerrufen und Register 4108 am Regler prüfen. Keine automatische Steuerung im Auslieferungszustand.
 
 ## LPC mit iDM-Messwerten prüfen
 
@@ -34,7 +40,7 @@ Der [HA-Labortest](lab/README.md) prüft zusätzlich Rücklesen, Wiederholung un
 
 ## LPC-Status
 
-Die optionale [JSON-Statusdatei](docs/lpc.md) zeigt den letzten Heartbeat, das wirksame Limit und die Frist. Die Kennzeichnung `simulated: true` bleibt immer gesetzt. Home Assistant darf die Datei im Testsystem nur lesen. Bei mehr als fünf Sekunden alten Daten ist der Zustand unbekannt.
+Die optionale [JSON-Statusdatei](docs/lpc.md) zeigt den letzten Heartbeat, das wirksame Limit und die Frist. Im Simulator und im Beobachtungsmodus gilt `simulated: true`. Bei automatischer Steuerung zeigt `register_4108` den letzten Bestätigungsstand. Home Assistant darf die Datei im Testsystem nur lesen. Bei mehr als fünf Sekunden alten Daten ist der Zustand unbekannt.
 
 [Hardwaretest am Navigator 10](docs/lpc.md#navigator-10-field-observation) · Bei 1 kW stoppte der Verdichter. Nach Rücknahme lief er rund elf Minuten später wieder an. Der Test erfolgte direkt per Modbus, unabhängig von der Bridge. Für die Beobachtung werden keine Fachmanncodes benötigt.
 
@@ -97,13 +103,13 @@ Die [Protokollmatrix](docs/protocol-mapping.md) dokumentiert die Normzuordnung u
 
 ## IDM-Schlüssel im Labor
 
-> Für diese Bridge nur den experimentellen **Leseschlüssel** verwenden. Der separate Steuerschlüssel gehört nicht in die Bridge. Die lokale Schnittstelle wurde mit [HA-PR #749](https://github.com/Xerolux/idm-heatpump-hass/pull/749) in den Entwicklungszweig übernommen. Die stabile HA-Integration 0.38.0 enthält diesen Menüpunkt nicht. Verwende dort [Home Assistant im Beobachtungsmodus](#home-assistant-im-beobachtungsmodus). Ein Fachmanncode oder eine Netzwerk-PIN ersetzt weder den HA-Token noch den iDM-Schlüssel.
+> Für den Beobachtungsmodus nur den **Leseschlüssel** verwenden. Der Steuerschlüssel ist der getrennten Automatik vorbehalten. Die lokale Schnittstelle wurde mit [HA-PR #749](https://github.com/Xerolux/idm-heatpump-hass/pull/749) in den Entwicklungszweig übernommen. Die stabile HA-Integration 0.38.0 enthält diesen Menüpunkt nicht. Verwende dort [Home Assistant im Beobachtungsmodus](#home-assistant-im-beobachtungsmodus). Ein Fachmanncode oder eine Netzwerk-PIN ersetzt weder den HA-Token noch den iDM-Schlüssel.
 
 Nur für Testinstallationen mit dieser Schnittstelle gilt der folgende Ablauf.
 
-In der IDM-Integration unter **Konfigurieren → Experimentell · EEBUS lesen** den angezeigten Schlüssel und die Anlagen-ID übernehmen. Zum Aktivieren oder Ersetzen des Schlüssels das Kontrollkästchen aktivieren und speichern. Zum Widerrufen ohne Häkchen speichern. Pro IDM-Anlage ist ein Schlüssel aktiv.
+In der IDM-Integration unter **Konfigurieren → Experimentell · EEBUS lesen** den angezeigten Schlüssel und die Anlagen-ID übernehmen. Zum Aktivieren oder Ersetzen des Schlüssels das Kontrollkästchen aktivieren und speichern. Zum Widerrufen ohne Häkchen speichern. Pro Anlage und Berechtigung gibt es einen eigenen Schlüssel.
 
-Den Schlüssel in einer privaten Datei ablegen und `idm_bridge` als einzige Datenquelle in der Bridge-YAML konfigurieren. Die Schlüsseldatei und die Anlagen-ID aus dem Einstellungsdialog verwenden. Der neue Zugang liefert ausschließlich den letzten verfügbaren elektrischen Leistungswert aus dem IDM-Coordinator. Im LAN ist HTTPS erforderlich. HTTP ist für die lokale Loopback-Verbindung vorgesehen.
+Den Schlüssel in einer privaten Datei ablegen und `idm_bridge` als einzige Datenquelle in der Bridge-YAML konfigurieren. Die Schlüsseldatei und die Anlagen-ID aus dem Einstellungsdialog verwenden. Die Bridge liest den elektrischen Leistungswert. Der Leseschlüssel erlaubt auch den Abruf konfigurierter Strompreise. Im LAN ist HTTPS erforderlich. HTTP ist für die lokale Loopback-Verbindung vorgesehen.
 
 ## ITPCM-Test-HEMS
 

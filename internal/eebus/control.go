@@ -1,0 +1,82 @@
+package eebus
+
+import (
+	uc "github.com/enbility/eebus-go/usecases/api"
+	"time"
+)
+
+func (s *lpcServer) fresh(now time.Time) bool {
+	sample := s.shadow.Latest()
+	return sample.ElectricalPower >= 0 && !sample.ObservedAt.IsZero() && !sample.ObservedAt.After(now) && now.Sub(sample.ObservedAt) <= time.Minute
+}
+
+// Serialize HA transactions with the SPINE decision. Commit the candidate
+// only after a successful HA readback. An ambiguous result needs inspection.
+func (s *lpcServer) request(now time.Time, req uc.LoadLimit) bool {
+	if s.closing {
+		return false
+	}
+	next := s.controller
+	if !next.accept(now, req) {
+		return false
+	}
+	if s.writer != nil {
+		if s.fault || (s.owned && !now.Before(s.validUntil)) {
+			return false
+		}
+		if req.IsActive {
+			if next.watts != *s.cfg.Failsafe || (req.Duration > 0 && req.Duration < 10*time.Second) || !s.fresh(now) {
+				return false
+			}
+			op := "acquire"
+			if s.owned {
+				op = "renew"
+			}
+			if !s.command(op, now) {
+				return false
+			}
+		} else if s.owned && !s.command("release", now) {
+			return false
+		}
+	}
+	s.controller = next
+	return true
+}
+
+func (s *lpcServer) command(op string, now time.Time) bool {
+	if err := s.writer.Command(op, *s.cfg.Failsafe); err != nil {
+		s.fault = true
+		s.log.Error("automatic control blocked until restart; verify register 4108 locally", "operation", op)
+		return false
+	}
+	s.owned = op != "release"
+	s.validUntil = now.Add(5 * time.Minute)
+	s.renewAt = now.Add(time.Minute)
+	return true
+}
+
+func (s *lpcServer) maintain(now time.Time) {
+	if s.writer == nil || s.closing || s.fault || !s.owned || now.Before(s.renewAt) {
+		return
+	}
+	if !now.Before(s.validUntil) {
+		s.fault = true
+		s.log.Error("HA lease expired without confirmation; inspect 4108 locally")
+		return
+	}
+	if !s.fresh(now) {
+		s.log.Error("observation missing; withholding lease renewal")
+		s.renewAt = now.Add(10 * time.Second)
+		return
+	}
+	s.command("renew", now)
+}
+
+func (s *lpcServer) shutdown() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.closing = true
+	if s.writer != nil && s.owned && !s.fault {
+		s.command("release", time.Now())
+	}
+}
