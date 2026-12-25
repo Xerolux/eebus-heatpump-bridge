@@ -9,16 +9,16 @@ h1{font-size:clamp(2rem,6vw,4.2rem);line-height:1.08;letter-spacing:-.04em;margi
 a{color:#006958;text-underline-offset:.2em;font-weight:650}header a{display:inline-block;background:#a0f1cc;color:#10343c;padding:.65rem 1rem;border-radius:.5rem;margin:.5rem .5rem 0 0}
 article{border-bottom:1px solid #bacfc8;padding:1.4rem 0}h2{line-height:1.2}small{color:#a0f1cc;letter-spacing:.1em}pre{padding:1rem;background:#e1eee8;overflow:auto}footer{margin-top:2rem}
 </style></head>
-<body><main><header><small>XEROLUX · 0.0.1 · LABORVERSION</small>
+<body><main><header><small>XEROLUX · 0.0.2 · LABORVERSION</small>
 <h1>EEBUS Heat Pump Bridge</h1>
 <p>Leistungswerte lokal lesen, Stromtarife in einen Verbrauchsplan übersetzen und Leistungsgrenzen im Simulator prüfen.</p>
-<a href="https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.1">Linux-Pakete und Prüfsummen</a>
+<a href="https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.2">Linux-Pakete und Prüfsummen</a>
 <a href="https://github.com/Xerolux/eebus-heatpump-bridge/blob/main/docs/install.en.md" lang="en">English guide</a></header>
 <article><h2>Erste Messung ohne Wärmepumpe</h2>
 <p>Das passende Linux-Paket und SHA256SUMS herunterladen. Der <a href="https://github.com/Xerolux/eebus-heatpump-bridge#start">Schnellstart</a> erklärt den Aufbau aus dem Quellcode. Nach Prüfsummenvergleich und Entpacken im Paketverzeichnis starten.</p>
 <pre><code>./bridge -config config.example.yaml -once</code></pre>
 <p>Die Beispielkonfiguration liefert einmalig 1500 W. Die Bridge läuft als eigener Prozess. Für eine reale Messung kann die Bridge mit einem HA-Token einen Leistungssensor lesen. Der separate iDM-Schlüssel erfordert eine experimentelle Schnittstelle. Die stabile Integration 0.38.0 hat dafür keinen Menüpunkt. <a href="https://github.com/Xerolux/eebus-heatpump-bridge/blob/main/docs/install.en.md#which-credential-do-i-need">Zugang auswählen</a>.</p></article>
 <article><h2>Was das Labor prüft</h2><p>Das Test-HEMS tauscht über SHIP und SPINE einen ITPCM-Plan aus. Im <a href="https://github.com/Xerolux/eebus-heatpump-bridge/blob/main/docs/lpc.md">LPC-Test</a> lassen sich Vorgaben, Zeitablauf und der Ausfall des Heartbeats prüfen. Der <a href="https://github.com/Xerolux/eebus-heatpump-bridge/tree/main/lab">HA-Labortest</a> nutzt eine simulierte Modbus-Gegenstelle.</p>
-<p><strong>Nur mit einem Testgerät im isolierten Netz koppeln.</strong> Die Bridge schreibt keine Wärmepumpenregister. Die Einbeziehung der Zusatzheizung und die Eignung für den realen §14a-Betrieb sind offen.</p></article>
+<p><strong>Nur mit einem Testgerät im isolierten Netz koppeln.</strong> Die <a href="https://github.com/Xerolux/eebus-heatpump-bridge/blob/main/docs/lpc.md#experimental-automatic-control-of-register-4108">Automatik</a> ist standardmäßig aus und kann nach getrennter Freigabe über Home Assistant das Register 4108 ändern. Die Einbeziehung der Zusatzheizung und die Eignung für den realen §14a-Betrieb sind offen.</p></article>
 <footer><a href="https://github.com/Xerolux/eebus-heatpump-bridge">GitHub · MIT</a> · <a href="https://xerolux.github.io/idm-heatpump-hass/">iDM für Home Assistant</a> · <a href="https://xerolux.github.io/idm-heatpump-api/">Python API</a></footer>
 </main></body></html>

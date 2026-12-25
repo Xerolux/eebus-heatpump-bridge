@@ -66,8 +66,9 @@ class Navigator:
             await writer.wait_closed()
 
 
+@pytest.mark.parametrize("automatic", [False, True])
 async def test_lpc_roundtrip(
-    smoke_hass, smoke_entry, patched_client, fake_client, tmp_path
+    smoke_hass, smoke_entry, patched_client, fake_client, tmp_path, automatic
 ):
     h, e = smoke_hass, smoke_entry
     assert e.entry_id == "idm_smoke_entry" and e.data["host"] == "192.0.2.1"
@@ -90,11 +91,14 @@ async def test_lpc_roundtrip(
         }
 
     fake_client.read_batch.side_effect = read
+    fake_client.read_register.side_effect = client.read_register
     fake_client.write_register.side_effect = client.write_register
     fake_client.simulate_write.side_effect = client.simulate_write
     runner = web.AppRunner(h.http.app)
     processes = []
-    keyfile = tmp_path / "key"
+    secrets = tmp_path / "private"
+    secrets.mkdir(mode=0o700)
+    keyfile = secrets / "key"
     status = tmp_path / "lpc-status.json"
 
     async def rotate():
@@ -141,15 +145,26 @@ async def test_lpc_roundtrip(
         await h.config_entries.async_reload(e.entry_id)
         await h.async_block_till_done()
         install(await rotate())
+        tls = None
+        if automatic:
+            tls, _ = await asyncio.to_thread(lab_tls, tmp_path)
+            mgr = h.config_entries.options
+            menu = await mgr.async_init(e.entry_id)
+            form = await mgr.async_configure(menu["flow_id"], {"next_step_id": "bridge_control"})
+            control_file = secrets / "control"
+            control_file.write_text(form["description_placeholders"]["control_key"])
+            control_file.chmod(0o600)
+            await mgr.async_configure(form["flow_id"], {"enable": True, "client_ip": "127.0.0.1", "limit_w": 3200})
+            await h.async_block_till_done()
         await runner.setup()
-        site = web.TCPSite(runner, "127.0.0.1", 0)
+        site = web.TCPSite(runner, "127.0.0.1", 0, ssl_context=tls)
         await site.start()
         folder = Path.cwd()
         guard = await asyncio.create_subprocess_exec(
             folder / "guard.test",
             "-test.run=^TestLabGuard$",
             "-test.v",
-            env={**os.environ, "IDM_LAB_DIR": str(tmp_path)},
+            env={**os.environ, "IDM_LAB_DIR": str(tmp_path), "IDM_AUTOMATIC": str(int(automatic))},
         )
         processes.append(guard)
         peer = tmp_path / "peer"
@@ -181,12 +196,32 @@ async def test_lpc_roundtrip(
                 }
             )
         )
+        if automatic:
+            options = json.loads(config.read_text())
+            options.update(mode="lpc_control", poll_interval="1s", experimental_4108={
+                "enabled": True, "control_key_file": str(control_file), "ca_file": str(tmp_path / "ca.pem")
+            })
+            options["idm_bridge"]["url"] = options["idm_bridge"]["url"].replace("http:", "https:")
+            options["eebus"]["lpc"]["failsafe_w"] = 3200
+            config.write_text(json.dumps(options))
         processes.append(
             await asyncio.create_subprocess_exec(folder / "bridge", "-config", config)
         )
         await wait_for(lambda: report().get("limit_active"), 30)
         coord = e.runtime_data.coordinator
         await coord.async_refresh()
+        if automatic:
+            await wait_for(lambda: report().get("comparison") == "within")
+            assert report()["register_4108"] == "lease_confirmed"
+            assert not report()["simulated"] and not report()["shadow"]
+            assert nav.writes == [3.2] and nav.limit == 3.2
+            await asyncio.sleep(5.2)
+            (tmp_path / "verified").touch()
+            await wait_for(lambda: report().get("register_4108") == "idle")
+            assert nav.writes == [3.2, -1.0] and nav.limit == -1.0
+            (tmp_path / "released").touch()
+            assert await asyncio.wait_for(guard.wait(), 6) == 0
+            return
         await wait_for(lambda: report().get("comparison") == "above")
         sample = report()
         assert sample["shadow"] and sample["simulated"] and sample["excess_w"] == 890
@@ -338,6 +373,7 @@ def lab_tls(tmp_path):
     server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     server.load_cert_chain(pem)
     client = ssl.create_default_context(cafile=str(pem))
+    (tmp_path / "ca.pem").write_bytes(cert.public_bytes(serialization.Encoding.PEM))
     pem.unlink()
     return server, client
 

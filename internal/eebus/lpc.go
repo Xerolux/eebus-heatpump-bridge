@@ -89,7 +89,10 @@ func (c *controller) accept(now time.Time, req uc.LoadLimit) bool {
 }
 
 type lpcServer struct {
-	mu sync.Mutex
+	writer                plant.LimitWriter
+	owned, fault, closing bool
+	renewAt, validUntil   time.Time
+	mu                    sync.Mutex
 	controller
 	peer     string
 	endpoint *lpc.LPC
@@ -102,6 +105,13 @@ type lpcServer struct {
 func installLPC(node *service.Service, cfg Config, source plant.Observer, log *slog.Logger) (*lpcServer, error) {
 	sim, _ := source.(*simulator.Simulator)
 	shadow, _ := source.(*plant.Shadow)
+	var writer plant.LimitWriter
+	if live, ok := source.(*plant.Controlled); ok {
+		shadow, writer = live.Shadow, live.Writer
+		if shadow == nil || writer == nil {
+			return nil, errors.New("missing control client")
+		}
+	}
 	if sim == nil && shadow == nil {
 		return nil, errors.New("LPC requires simulator or explicit shadow observation")
 	}
@@ -124,7 +134,7 @@ func installLPC(node *service.Service, cfg Config, source plant.Observer, log *s
 			return nil, err
 		}
 	}
-	s := &lpcServer{controller: controller{cfg: *cfg.LPC}, peer: strings.ToLower(cfg.PeerSKI), sim: sim, shadow: shadow, log: log}
+	s := &lpcServer{writer: writer, controller: controller{cfg: *cfg.LPC}, peer: strings.ToLower(cfg.PeerSKI), sim: sim, shadow: shadow, log: log}
 	for _, entity := range node.LocalDevice().Entities() {
 		if entity.EntityType() != model.EntityTypeTypeHeatPumpAppliance {
 			continue
@@ -157,7 +167,10 @@ func (s *lpcServer) apply() {
 	if s.sim != nil {
 		s.sim.SetCeiling(s.watts, active)
 	}
-	s.log.Info("LPC simulation", "shadow", s.shadow != nil, "state", s.state, "cap_active", active, "cap_w", s.watts, "deadline", s.deadline)
+	if s.writer != nil {
+		active = s.owned && !s.fault
+	}
+	s.log.Info("LPC state", "control", s.writer != nil, "lease_confirmed", s.owned && !s.fault, "shadow", s.shadow != nil && s.writer == nil, "state", s.state, "cap_active", active, "cap_w", s.watts, "deadline", s.deadline)
 }
 
 func (s *lpcServer) update(now time.Time) {
@@ -165,6 +178,9 @@ func (s *lpcServer) update(now time.Time) {
 	s.advance(now)
 	if old == s.state {
 		return
+	}
+	if s.writer != nil && !s.fault && s.owned && s.state != failsafe {
+		s.command("release", now)
 	}
 	s.apply()
 	if old == limited {
@@ -178,6 +194,7 @@ func (s *lpcServer) tick() {
 	s.mu.Lock()
 	now := time.Now()
 	s.update(now)
+	s.maintain(now)
 	report := s.status(now)
 	s.mu.Unlock()
 	if s.cfg.StatusDir != "" {
@@ -221,10 +238,10 @@ func (s *lpcServer) event(ski string, _ spine.DeviceRemoteInterface, entity spin
 		pending := s.endpoint.PendingConsumptionLimits()
 		for id, req := range pending {
 			before := s.state
-			ok := trusted && len(pending) == 1 && s.accept(now, req)
+			ok := trusted && len(pending) == 1 && s.request(now, req)
 			reason := ""
 			if !ok {
-				reason = "invalid LPC request or missing heartbeat"
+				reason = "invalid LPC request, missing heartbeat or control unavailable"
 				s.log.Warn("LPC rejected", "counter", id, "reason", reason)
 			}
 			s.endpoint.ApproveOrDenyConsumptionLimit(id, ok, reason)

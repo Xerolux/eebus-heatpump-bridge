@@ -87,3 +87,25 @@ eebus:
 		}
 	}
 }
+
+func TestControlRequiresExplicitConsent(t *testing.T) {
+	const input = `plant_id: demo
+mode: lpc_control
+poll_interval: 1s
+experimental_4108: {enabled: true, control_key_file: .local/control}
+idm_bridge: {url: "https://example.invalid", key_file: .local/key, entry_id: lab}
+eebus:
+  port: 4712
+  identity_file: .local/ship.pem
+  peer_ski: "0123456789abcdef0123456789abcdef01234567"
+  lpc: {nominal_w: 8000, failsafe_w: 4200, failsafe_duration: 2h, status_dir: .local/status}
+`
+	if _, err := readConfig(strings.NewReader(input)); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range [][2]string{{"enabled: true", "enabled: false"}, {"lpc_control", "lpc_shadow"}, {"lpc_control", "observe_only"}, {"4200", "0"}, {"1s", "11s"}, {"0123456789abcdef0123456789abcdef01234567", ""}, {"control_key_file: .local/control", "control_key_file: ''"}} {
+		if _, err := readConfig(strings.NewReader(strings.Replace(input, change[0], change[1], 1))); err == nil {
+			t.Fatal(change)
+		}
+	}
+}

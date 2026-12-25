@@ -178,6 +178,9 @@ func startNode(cfg Config, id string, logger *slog.Logger, cem bool, observer pl
 	return func() {
 		close(done)
 		<-stopped
+		if control != nil {
+			control.shutdown()
+		}
 		node.Shutdown()
 	}, nil
 }

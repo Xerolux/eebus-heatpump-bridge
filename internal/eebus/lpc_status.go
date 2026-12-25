@@ -12,6 +12,7 @@ import (
 
 // A nil ceiling means unrestricted. Zero is an enforceable simulated ceiling.
 type lpcStatus struct {
+	Physical    string       `json:"register_4108,omitempty"`
 	Shadow      bool         `json:"shadow"`
 	SampleAt    *time.Time   `json:"sample_at,omitempty"`
 	Measured    *plant.Watts `json:"measured_w,omitempty"`
@@ -61,7 +62,22 @@ func (s *lpcServer) status(now time.Time) lpcStatus {
 	if s.shadow == nil {
 		return out
 	}
-	out.Shadow = true
+	out.Shadow = s.writer == nil
+	if s.writer != nil {
+		out.Simulated = false
+		switch {
+		case s.fault:
+			out.Physical = "unconfirmed"
+		case s.owned:
+			out.Physical = "lease_confirmed"
+		default:
+			out.Physical = "idle"
+		}
+		if !s.owned || s.fault {
+			out.Ceiling = nil
+			out.LimitActive = false
+		}
+	}
 	out.Comparison = "unavailable"
 	sample := s.shadow.Latest()
 	if sample.ObservedAt.IsZero() || now.Sub(sample.ObservedAt) > time.Minute || sample.ObservedAt.After(now) || sample.ElectricalPower < 0 {
@@ -70,6 +86,8 @@ func (s *lpcServer) status(now time.Time) lpcStatus {
 	out.SampleAt = &sample.ObservedAt
 	out.Measured = &sample.ElectricalPower
 	switch {
+	case s.fault:
+		return out
 	case out.Ceiling == nil:
 		out.Comparison = "unrestricted"
 	case !sample.ObservedAt.After(s.changed):

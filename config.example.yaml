@@ -37,3 +37,9 @@ simulator:
 #   url: https://homeassistant.example.lan
 #   entry_id: ID_AUS_DEN_IDM_OPTIONEN
 #   key_file: .local/idm-bridge-key
+
+# Automatic 4108 control is OFF. Do not mix with this simulator.
+# See docs/lpc.md for the dedicated lpc_control configuration.
+# experimental_4108:
+#   enabled: false
+#   control_key_file: .local/control.key
