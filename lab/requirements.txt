@@ -12,3 +12,6 @@ pymicro-vad==1.0.1
 pyspeex-noise==1.0.2
 pytest==9.2.0
 pytest-asyncio==1.5.0
+aiodhcpwatcher==1.2.7
+aiodiscover==3.3.2
+cached-ipaddress==1.1.2
