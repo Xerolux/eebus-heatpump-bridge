@@ -1,2 +1,9 @@
 /.local/
 /.codex-attachments/
+config.yaml
+*.pem
+*.key
+*.jsonl
+.env
+/bridge
+*.exe
