@@ -2,14 +2,14 @@
 
 [Experimental LPC for isolated simulations](lpc.md) · [Security](../SECURITY.md)
 
-## Linux preview 0.0.6
+## Linux preview 0.0.7
 
-Download the [release archive and SHA256SUMS](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.6). Pick amd64 for x86-64 or arm64 for AArch64. Check the archive in its download directory before extracting. Substitute arm64 below as needed.
+Download the [release archive and SHA256SUMS](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.7). Pick amd64 for x86-64 or arm64 for AArch64. Check the archive in its download directory before extracting. Substitute arm64 below as needed.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf eebus-heatpump-bridge-0.0.6-linux-amd64.tar.gz
-cd eebus-heatpump-bridge-0.0.6-linux-amd64
+tar -xzf eebus-heatpump-bridge-0.0.7-linux-amd64.tar.gz
+cd eebus-heatpump-bridge-0.0.7-linux-amd64
 ./bridge -config config.example.yaml -once
 ```
 
@@ -55,7 +55,7 @@ Add this repository to the Home Assistant app store, install the bridge and open
 
 ## Forecast handoff
 
-The app stops all forecast calculations on upgrade. Export prior observations from the 14-day journal before expiry. Treat the JSON file as private. Enable observation separately in IDM Heatpump 0.41.0 and revoke legacy forecast access. See the [migration guide](https://xerolux.github.io/idm-heatpump-hass/docs/configuration/#idm-smart-energy-optimizer). Key renewal and LPC are independent.
+The app stops all forecast calculations on upgrade. Export prior observations from the 14-day journal before expiry. Treat the JSON file as private. Enable observation separately in IDM Heatpump 0.41.1 and revoke legacy forecast access. See the [migration guide](https://xerolux.github.io/idm-heatpump-hass/docs/configuration/#idm-predictive-advisor). Key renewal and LPC are independent.
 
 ## Observation journal
 

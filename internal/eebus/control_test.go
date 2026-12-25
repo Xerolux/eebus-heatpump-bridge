@@ -92,7 +92,7 @@ func TestAutomaticShutdownAndFailure(t *testing.T) {
 			t.Fatal("retried uncertain command")
 		}
 		s.shutdown()
-		if !fail && (len(w.ops) != 2 || w.ops[1] != "release") {
+		if len(w.ops) != 1 {
 			t.Fatal(w.ops)
 		}
 		if s.request(now, req) {
