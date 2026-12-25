@@ -11,24 +11,26 @@ Die lokale Bridge verbindet die iDM-Leistungsmessung mit einem Energiemanagement
 
 Die aktuelle Version startet im Beobachtungsmodus mit einem Simulator. Sie erfasst periodisch einen konfigurierten Leistungswert und schreibt strukturierte Diagnosemeldungen nach stdout.
 
-## Live-Prognose · früher Versuch
+## Umzug der Live-Prognose
 
-**Standardmäßig aus.** Nur nach Zustimmung in iDM Heatpump und Eingabe von PROGNOSE in der App. Wetter und Messungen können unvollständig oder falsch sein. Die Prognose protokolliert ausschließlich Einschätzungen. Keine Sollwerte, kein Boost und kein Zugriff auf Register 4108. Nicht als Auslöser einer Steuerung verwenden. [Einrichtung und Widerruf](addon/DOCS.md).
+Ab 0.0.6 beendet die Bridge die Prognoseberechnung auch bei bestehenden Installationen. SHIP, SPINE, LPC und Schlüsselwechsel bleiben getrennt. Alte Wetterdaten im 14-Tage-Rückblick rechtzeitig über „Alte Prognosen exportieren“ sichern. Die Datei enthält private Messwerte.
+
+Den [iDM Smart Energy Optimizer](https://xerolux.github.io/idm-heatpump-hass/docs/de/configuration/#idm-smart-energy-optimizer) ab iDM Heatpump 0.41.0 separat aktivieren und die bisherige Prognosefreigabe entziehen. Frühes Experiment, standardmäßig aus. Nur Beobachtung. Die neue Funktion benötigt keine Bridge.
 
 ## Home Assistant App
 
 Im App-Store das Repository `https://github.com/Xerolux/eebus-heatpump-bridge` hinzufügen. [Einrichtung, Zertifikate und Testbetrieb](addon/DOCS.md). Die Suche schreibt keine Register. Jede Anlage braucht einen eigenen SHIP-Port und eine separat bestätigte Gegenstelle. Nach einem Neustart die experimentelle Steuerung bewusst neu einrichten.
 
-## 0.0.5 · Vorabversion für das Labor
+## 0.0.6 · Vorabversion für das Labor
 
-[Download und Prüfsummen](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.5) · [Projektseite](https://xerolux.github.io/eebus-heatpump-bridge/) · [Änderungen](CHANGELOG.md)
+[Download und Prüfsummen](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.6) · [Projektseite](https://xerolux.github.io/eebus-heatpump-bridge/) · [Änderungen](CHANGELOG.md)
 
 Für Linux x86-64 das Paket `amd64`, für 64-Bit-ARM das Paket `arm64` und jeweils `SHA256SUMS` herunterladen. Im Downloadverzeichnis ausführen, bei ARM64 den Namen anpassen.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf eebus-heatpump-bridge-0.0.5-linux-amd64.tar.gz
-cd eebus-heatpump-bridge-0.0.5-linux-amd64
+tar -xzf eebus-heatpump-bridge-0.0.6-linux-amd64.tar.gz
+cd eebus-heatpump-bridge-0.0.6-linux-amd64
 ./bridge -config config.example.yaml -once
 ```
 

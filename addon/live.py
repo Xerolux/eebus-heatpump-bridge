@@ -1,15 +1,13 @@
-"""Read-only weather assessment and independent scoped key replacement."""
+"""Scoped key replacement."""
 
 import hashlib
 import http.client
 import json
-import math
 import os
 import secrets
 import ssl
 import time
 import threading
-from datetime import datetime
 from urllib.parse import urlsplit
 
 LOCAL = "http://127.0.0.1:8123"
@@ -26,7 +24,7 @@ def connection(origin, context):
 
 
 def call(cfg, endpoint, key, *, control=False, digest=None):
-    if endpoint not in ("forecast", "prices", "rotate", "power", "limit") or (digest is not None) != (
+    if endpoint not in ("rotate", "power", "limit") or (digest is not None) != (
         endpoint == "rotate"
     ):
         raise ValueError
@@ -89,72 +87,3 @@ def _renew_key(folder, cfg, control, force):
         call(cfg, "limit" if control else "power", new, control=control)
     pending.replace(path)
     return True
-
-
-def assess(data, prices=None):
-    """Rank the next 24 hours by temperature, cloud cover and optional tariff."""
-    readings = data["readings"]
-    costs = {}
-    for row in (prices or {}).get("hourly_prices", []):
-        price = float(row["price"])
-        if math.isfinite(price):
-            costs[int(datetime.fromisoformat(row["start"]).timestamp() // 3600)] = price
-    windows = []
-    for row in data["hours"]:
-        at = datetime.fromisoformat(row["time"])
-        temp = float(row["temp"])
-        cloud = float(row["cloud"])
-        if (
-            not at.tzinfo
-            or not 0 <= at.timestamp() - time.time() <= 86400
-            or not (-80 <= temp <= 60 and 0 <= cloud <= 100)
-        ):
-            continue
-        windows.append((at, temp, cloud, costs.get(int(at.timestamp() // 3600))))
-    if len(windows) < 3:
-        raise ValueError
-    tariff = all(item[3] is not None for item in windows)
-
-    def score(item):
-        at, temp, cloud, cost = item
-        return temp - (cloud / 12 if 8 <= at.hour < 17 else 9) - (cost * 50 if tariff else 0)
-
-    at, temp, cloud, cost = max(windows, key=score)
-    missing = sorted(
-        {"pv", "export", "soc", "heater", "thor", "battery", "runtime", "dhw_gap", "fault"} - readings.keys()
-    )
-    if data["lease"] is not None or data["pending"]:
-        note = "LPC aktiv oder Freigabe offen"
-    elif readings.get("fault") is True:
-        note = "Störung gemeldet"
-    elif missing:
-        note = "Daten unvollständig · keine Empfehlung"
-    elif readings["heater"] > 0 or readings["thor"] > 0 or readings["battery"] > 0:
-        note = "Zusatzverbrauch oder Batterieentladung"
-    elif readings["dhw_gap"] <= 0:
-        note = "Warmwasser-Soll erreicht"
-    elif min(readings["export"], readings["pv"]) < 2000 or readings["soc"] < 50:
-        note = "Kein ausreichender Überschuss oder Batteriepuffer"
-    else:
-        note = "Überschuss vorhanden · Bedarf und Sperren separat prüfen"
-    return dict(
-        observed=int(time.time()),
-        window=at.isoformat(),
-        temperature=temp,
-        cloud=cloud,
-        price=cost if tariff else None,
-        missing=missing,
-        info=note,
-        samples=len(windows),
-        readings=readings,
-    )
-
-
-def forecast(folder, cfg):
-    key = (folder / "read.key").read_text().strip()
-    data = call(cfg, "forecast", key)
-    try:
-        prices = call(cfg, "prices", key)
-    except (ValueError, OSError, http.client.HTTPException):
-        prices = None
-    return assess(data, prices)

@@ -1,3 +1,8 @@
+## 0.0.6 · 2026-12-25 · Native forecast handoff
+
+- Stop forecasting in the Supervisor app even if previously enabled. Export older observations from the journal before the 14-day window expires. Keep key renewal and protocol handling independent.
+- Enable the experimental read-only optimizer separately in IDM Heatpump 0.41.0. Revoke legacy forecast sharing there. No automatic transfer or control.
+
 ## 0.0.5 · 2026-12-25 · Observation journal
 
 - Review 14 days of local weather windows, readings, missing inputs and reasons by day and hour. Separate simulated decisions from confirmed LPC commands and renewals. No forecast actuation. Existing consent stays unchanged.

@@ -5,7 +5,6 @@ import json
 import secrets
 import tempfile
 import unittest
-from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from unittest.mock import patch
 import app
@@ -41,8 +40,10 @@ class Live(unittest.TestCase):
         self.assertEqual(json.loads((folder / "features.json").read_text()), dict(forecast=False, rotation=False))
         self.assertNotIn("experimental_4108", json.loads((folder / "config.json").read_text()))
         app.stop(folder, True)
-        app.configure(dict(self.setup, live="on", ack="PROGNOSE", rotation="on"))
-        self.assertEqual(json.loads((folder / "features.json").read_text()), dict(forecast=True, rotation=True))
+        with self.assertRaises(ValueError):
+            app.configure(dict(self.setup, live="on", ack="PROGNOSE", rotation="on"))
+        app.configure(dict(self.setup, rotation="on"))
+        self.assertEqual(json.loads((folder / "features.json").read_text()), dict(forecast=False, rotation=True))
 
     def test_scope_and_expiry(self):
         key = secrets.token_urlsafe(32)
@@ -65,20 +66,8 @@ class Live(unittest.TestCase):
         self.assertEqual(path.read_text(), candidate)
         self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
-    def test_weather_only(self):
-        now = datetime.now(timezone.utc)
-        data = dict(
-            hours=[dict(time=(now + timedelta(hours=i)).isoformat(), temp=i, cloud=40) for i in range(1, 10)],
-            readings={},
-            lease=None,
-            pending=False,
-        )
-        out = live.assess(data)
-        self.assertEqual(out["samples"], 9)
-        self.assertIn("unvollständig", out["info"])
-        self.assertIsNone(out["price"])
-        data["lease"] = 3500
-        self.assertIn("LPC", live.assess(data)["info"])
-        data["hours"] = []
-        with self.assertRaises(ValueError):
-            live.assess(data)
+
+    def test_no_forecast_calls(self):
+        for endpoint in ("forecast", "prices"):
+            with self.assertRaises(ValueError):
+                live.call(self.cfg, endpoint, "unused")
