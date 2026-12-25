@@ -2,22 +2,69 @@
 <html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EEBUS · Wärmepumpen</title>
 <style>
-*{box-sizing:border-box}body{margin:0 auto;padding:24px;max-width:1120px;background:#eff4f4;color:#163448;font:15px/1.5 system-ui}h1{font-size:clamp(24px,4vw,36px);letter-spacing:-.04em;margin:8px 0 24px}small{font-weight:bold;letter-spacing:.13em;color:#007469}
-article,details.panel{background:white;border:1px solid #d5e0e2;border-radius:18px;padding:20px;margin-bottom:16px}summary{cursor:pointer;font-size:18px;font-weight:650}p{max-width:76ch}form,section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px}form>p,form>fieldset,form>div,form>h3{grid-column:1/-1;margin:0}fieldset{border:0;padding:0;min-width:0}label{display:block;font-size:14px}button,input,textarea,select{font:inherit;border:1px solid #b1c6cb;border-radius:8px;padding:10px;width:100%;margin-top:5px;color:inherit;background:#f8fbfb}button{background:#006c63;border:0;color:white;cursor:pointer;font-weight:650;width:auto;padding-inline:16px}button:hover{background:#00544d}button.danger{background:#8c3530}input[type=checkbox]{width:auto;margin-right:8px}article section div{background:#f3f8f8;padding:12px;border-radius:10px}b{display:block;font-size:20px;overflow-wrap:anywhere}code,pre{white-space:pre-wrap;overflow-wrap:anywhere}aside{padding:10px;background:#fff0d4;border-radius:8px;color:#7a400c}aside:empty{display:none}output{display:block;margin:12px 0;font-weight:600}details{margin-top:14px}h2{margin:0 0 10px}#notice{position:sticky;top:4px;z-index:1}
-dialog{width:min(920px,96vw);max-height:92vh;border:none;border-radius:20px;padding:24px;color:inherit}dialog::backdrop{background:#102e3d99}dialog button{float:right}dialog section{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}dialog section div{font-size:13px;border-radius:9px;padding:10px;background:#eef5f5}dialog summary{font-size:15px;padding:10px 0;border-top:1px solid #d5e0e2}.bars{display:grid;grid-template-columns:repeat(24,1fr);gap:2px}.bars span{border-top:22px solid;text-align:center;font-size:11px}@media(max-width:550px){.bars{grid-template-columns:repeat(12,1fr)}dialog{padding:14px}dialog button{float:none}}
+*{box-sizing:border-box}
+:root{color-scheme:light dark;--paper:#fff;--bg:#f1f5f6;--ink:#172f42;--dim:#516779;--line:#dce6e9;--tint:#e1f6ef;--sea:#006c60;--caution:#fff1d2;--brown:#88510d;--warn:#a4322d}
+@media(prefers-color-scheme:dark){:root{--paper:#192b35;--bg:#101e26;--ink:#f2f8fb;--dim:#b3c9d5;--line:#324956;--tint:#183f3b;--sea:#89edda;--caution:#473718;--brown:#ffe39c;--warn:#ffaca7}}
+body{margin:auto;max-width:1000px;padding:24px 20px 60px;background:var(--bg);color:var(--ink);font:15px/1.49 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,.row,.top,.actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{margin-bottom:20px}header small{font-weight:750;color:var(--sea);letter-spacing:.13em;font-size:11px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,3vw,30px);letter-spacing:-.04em}h2{font-size:19px;letter-spacing:-.025em}h3{font-size:16px;margin:12px 0 7px}
+p{margin-top:7px;max-width:80ch}small,.hint{color:var(--dim);font-size:13px}
+button,input,textarea,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:11px;padding:11px;width:100%;margin-top:6px;background:var(--bg);min-width:0}
+button{color:white;background:#026b62;font-size:14px;font-weight:650;cursor:pointer;width:auto;margin:0;padding:11px 16px;border:0}
+button:hover{filter:brightness(.91)}button:disabled{opacity:.5;cursor:default}
+button.soft{background:var(--tint);color:var(--sea)}button.danger{background:transparent;color:var(--warn);border:1px solid currentColor}
+:focus-visible{outline:3px solid #e8a331;outline-offset:3px}
+article{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:0 0 19px}
+article>*,.wide,form>fieldset,form>div,form>h3,form>aside{grid-column:1/-1}
+.box,.panel,.hero,.stat{padding:19px;background:var(--paper);border:1px solid var(--line);border-radius:19px;min-width:0}
+article>.half{grid-column:auto}
+.hero{background:radial-gradient(ellipse at 98% 0%,#177b74,transparent 58%),linear-gradient(115deg,#112c41,#0a474e);border:none;position:relative;overflow:hidden;padding:24px;color:white}
+.hero svg{position:absolute;width:168px;right:5%;top:17px;pointer-events:none}
+.hero h2{color:#c6fff0;font-weight:650;letter-spacing:.09em;text-transform:uppercase;font-size:12px;max-width:66%;overflow-wrap:anywhere}
+.hero strong{display:block;font-size:clamp(26px,4.6vw,43px);line-height:1.15;letter-spacing:-.045em;margin:12px 0 4px;max-width:68%;overflow-wrap:anywhere}
+.hero small{display:block;color:#ceeee9;margin-bottom:16px;max-width:66%}
+.hero p{border-top:1px solid #ffffff36;max-width:none;padding-top:13px;color:#edfaf8}
+.top{margin-bottom:0}.top b{font-size:17px}
+.pill{display:inline-flex;align-items:center;gap:7px;background:var(--tint);color:var(--sea);padding:5px 10px;border-radius:20px;font-size:12px;font-weight:650}
+.pill:before{content:'';border-radius:50%;width:7px;height:7px;background:currentColor}
+.pill.attn,aside{background:var(--caution);color:var(--brown)}
+section,form,.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:13px}
+.metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stat{padding:15px;font-size:13px;color:var(--dim)}.stat b{display:block;color:var(--ink);font-size:18px;line-height:1.3;margin:7px 0 0;letter-spacing:-.02em}
+.metric{display:flex;gap:7px;align-items:center}.metric svg{background:var(--tint);color:var(--sea);width:29px;height:29px;padding:5px;border-radius:9px;flex:none}
+.box .row{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.box .row:last-of-type{border-bottom:0}
+.actions{justify-content:flex-start;margin-top:12px}
+details.panel{margin-top:12px}summary{cursor:pointer;font-size:16px;font-weight:650}summary::marker{color:var(--sea)}
+details[open]>summary{margin-bottom:13px}details details{margin:12px 0}details details summary{font-size:14px}
+label{font-size:14px;min-width:0}fieldset{border:0;padding:0;min-width:0;margin:0}
+input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:#00776a;margin-right:8px}
+form{margin-top:15px}form>fieldset{border-top:1px solid var(--line);padding-top:12px}
+[hidden]{display:none!important}
+code,pre,button,b,summary{overflow-wrap:anywhere}pre{white-space:pre-wrap;background:var(--bg);border-radius:11px;padding:12px;font-size:12px;max-height:300px;overflow:auto}
+aside{padding:12px;border-radius:12px}aside:empty{display:none}output{display:block;margin:10px 0;font-weight:600}
+#notice{position:sticky;top:6px;z-index:1;margin-bottom:10px}#modeHelp{background:var(--tint);color:var(--sea)}
+dialog{width:min(920px,96vw);max-height:92vh;border:none;border-radius:20px;padding:24px;color:inherit;background:var(--paper)}
+dialog::backdrop{background:#102e3d99}dialog>div>button:first-child{float:right}dialog section{grid-template-columns:repeat(auto-fit,minmax(138px,1fr));margin:12px 0}
+dialog section div{font-size:13px;border-radius:12px;padding:12px;background:var(--bg)}dialog b{display:block;font-size:19px}
+dialog summary{font-size:14px;padding:11px 0;border-top:1px solid var(--line)}
+.bars{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;margin:14px 0 0}.bars span{border-top:14px solid;text-align:center;font-size:11px}
+.graph{display:block;width:100%;height:78px;margin:15px 0 0}.graph path{vector-effect:non-scaling-stroke}
+@media(max-width:680px){body{padding:14px 13px 36px}header{margin:0 0 12px}header button{padding:9px 11px}article{gap:10px;grid-template-columns:minmax(0,1fr)}.hero{padding:18px}.hero svg{width:93px;right:12px;top:20px}.hero strong{font-size:28px}.hero small{font-size:12px}.hero p{font-size:14px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stat{padding:12px}.stat b{font-size:16px}.box,.panel{padding:15px}.bars{grid-template-columns:repeat(12,1fr)}dialog{padding:14px}dialog>div>button:first-child{float:none;margin-bottom:10px}dialog section{gap:7px;grid-template-columns:1fr 1fr}.actions button{flex:1 1 165px}}
+
 </style>
-<small>XEROLUX　 /　 EEBUS　 0.0.7</small>
-<h1>Wärmepumpen & Netzsteuerung</h1>
+<header><div><small>XEROLUX · 0.0.8</small><h1>EEBUS Bridge</h1></div><button class="soft" id="configure">Anlage einrichten</button></header>
 <aside id="notice" role="status"></aside>
 <main id="cards"></main><dialog id="journal"><div id="report"></div></dialog>
-<details class="panel" id="wizard" open><summary>Anlage einrichten</summary>
-<p>Erst suchen, dann den SKI am Gegenüber vergleichen. Vor der Kopplung die Suche stoppen. Der lokale SHIP-Schlüssel bleibt dabei erhalten.</p>
+<details class="panel" id="wizard"><summary>Anlage einrichten</summary>
+<p>Wähle zuerst die Betriebsart. Für eine laufende Anlage werden keine neuen Einstellungen übernommen. Stoppen entfernt ihre API-Schlüssel.</p>
 <form id="setup" autocomplete="off">
-<label>Anlage<input name="name" required pattern="[a-z][a-z0-9_\-]{0,23}" value="wp1"></label>
+<label class="wide">Betriebsart<select name="mode"><option value="discover">1 · Geräte suchen</option><option value="idm_read">iDM lokal lesen · ohne Kopplung</option><option value="lpc_shadow">2 · Nur beobachten</option><option value="lpc_control">3 · Experimentell steuern</option></select></label>
+<aside id="modeHelp" aria-live="polite"></aside>
+<label>Anlagenname<input name="name" required pattern="[a-z][a-z0-9_\-]{0,23}" value="wp1"></label>
 <label>Netzwerkschnittstelle<input name="interface" placeholder="z. B. eth0"></label>
 <label>SHIP-Port<input name="port" type="number" value="4712" required></label>
-<label>Betrieb<select name="mode"><option value="discover">1 · Geräte suchen</option><option value="idm_read">iDM lokal lesen · ohne Kopplung</option><option value="lpc_shadow">2 · Nur beobachten</option><option value="lpc_control">3 · Experimentell steuern</option></select></label>
-<aside id="modeHelp" aria-live="polite"></aside>
 <fieldset id="pair" hidden disabled>
 <section>
 <label id="peerlabel">Geprüfter Peer-SKI<input list="peers" name="peer" required pattern="[a-f0-9]{40}"><datalist id="peers"></datalist></label>
@@ -38,8 +85,8 @@ dialog{width:min(920px,96vw);max-height:92vh;border:none;border-radius:20px;padd
 <section><label>Separater Steuerschlüssel<input type="password" name="control" autocomplete="new-password" required></label><label>Mit 4108 bestätigen<input name="consent" required pattern="4108"></label></section>
 </fieldset><div><button>Konfiguration prüfen und starten</button></div>
 </form></details>
-<details class="panel"><summary>Wärmeplanung · Szenarien vergleichen</summary>
-<p>Manuelle Prognose für zwei Stundenfenster. Nur Empfehlungen. Die Batterie zählt mit der nutzbaren Entladeleistung nach Abzug der Reserve. AC THOR zählt getrennt zum Hausverbrauch. Die bivalente Stufe wird vorsorglich mitgerechnet. Die tatsächliche Wirkung von 4108 auf diese Stufe ist offen.</p>
+<details class="panel"><summary>Rechenbeispiel · Zwei Zeitfenster vergleichen</summary>
+<p>Diese Rechnung verwendet nur deine Eingaben und ändert keinen Sollwert. Die Batterie zählt mit der nutzbaren Entladeleistung nach Abzug der Reserve. AC THOR zählt getrennt zum Hausverbrauch. Die bivalente Stufe wird vorsorglich mitgerechnet. Die tatsächliche Wirkung von 4108 auf diese Stufe ist offen.</p>
 <form id="planner"></form><output id="result"></output></details>
 <script nonce="__TOKEN__">
 const $=id=>document.getElementById(id),setup=$('setup'),planner=$('planner'),token='__TOKEN__'
@@ -50,9 +97,14 @@ const guidance={
  lpc_shadow:'Nur beobachten · Gegenstelle am SKI prüfen. Die Bridge protokolliert Anforderungen und simuliert das Ergebnis. Register 4108 bleibt unverändert.',
  lpc_control:'Experiment · Der freigegebene Partner kann die Wärmepumpe begrenzen. Aktive Grenzen lassen sich durch Stoppen nicht sofort aufheben. Nur mit separatem Steuerzugang und geprüften Leistungsgrenzen.'
 }
+$('configure').onclick=()=>{$('wizard').open=true;$('wizard').scrollIntoView({block:'start'});setup.mode.focus({preventScroll:true})}
 function mode(){
  $('modeHelp').textContent=guidance[setup.mode.value]
  const local=setup.mode.value=='idm_read'
+ for(const key of ['min','max','nominal']){
+ const field=setup.elements.namedItem(key)
+ field.closest('label').hidden=field.disabled=local
+ }
  $('peerlabel').hidden=setup.peer.disabled=local
  if(local&&!setup.origin.value)setup.origin.value='http://127.0.0.1:8123'
  if(!local&&setup.origin.value=='http://127.0.0.1:8123')setup.origin.value=''
@@ -84,34 +136,34 @@ function review(events,name){
  link.click()
  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
  }
- box.append(exp)
- const forecasts=events.filter(r=>r[1]=='forecast'), confirmed=events.filter(r=>r[1]=='lease confirmed')
+ if(history.length){const legacy=node('details','');legacy.append(node('summary','Alte Wetterdaten'),exp);box.append(legacy)}
+ const confirmed=events.filter(r=>r[1]=='lease confirmed')
  const stats=node('section','')
- for(const [label,value] of [['Berechnungen',forecasts.length],['Prognose-Eingriffe',0],['LPC neu gesetzt',confirmed.filter(r=>r[2][0]=='acquire').length],['Datenabrufe fehlgeschlagen',events.filter(r=>r[1]=='unavailable').length]]){
+ for(const [label,value] of [['LPC-Anfragen',events.filter(r=>r[1]=='LPC decision').length],['Begrenzt',confirmed.filter(r=>r[2][0]=='acquire').length],['Freigegeben',confirmed.filter(r=>r[2][0]=='release').length],['Abgelehnt',events.filter(r=>r[1]=='LPC decision'&&!r[2][0]).length]]){
  const el=node('div',label);el.append(node('b',value));stats.append(el)}
- box.append(stats,node('p','Die Prognose liest und protokolliert. Ein Wetterfenster ist keine Schaltanweisung. Nur separat bestätigte Bridge-Befehle zählen als Steuerung. Andere Automationen und der Regler selbst sind hier nicht erfasst. Eine Bestätigung belegt keinen Stromspareffekt.'))
+ box.append(stats,node('p','Nur zurückgemeldete Begrenzungen zählen als Eingriffe. Verlängerungen werden separat gezeigt. Eine angenommene Anfrage allein bestätigt keine Änderung am Regler.'))
  const daySelect=node('select',''),filter=node('select',''),list=node('div','')
  const day=t=>new Date(t*1000).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})
  const days=[...new Set(events.map(r=>day(r[0])))]
  for(const d of days)daySelect.add(new Option(d,d))
  daySelect.setAttribute('aria-label','Tag')
  filter.setAttribute('aria-label','Ereignisse')
- for(const [k,v] of [['all','Alle Ereignisse'],['forecast','Nur Prognose'],['command','Nur LPC und Bestätigungen'],['issue','Nur Ausfälle und Hinweise']])filter.add(new Option(v,k))
+ for(const [k,v] of [['all','Alle Ereignisse'],['command','LPC und Bestätigungen'],['issue','Ausfälle und Hinweise'],['forecast','Frühere Prognosen']])if(k!='forecast'||history.length)filter.add(new Option(v,k))
  const fields=node('section','');fields.append(daySelect,filter);box.append(fields,list)
  function render(){
  list.replaceChildren()
  const entries=events.filter(r=>day(r[0])==daySelect.value), calculated=entries.filter(r=>r[1]=='forecast')
- const full=calculated.filter(r=>r[2].missing?.length===0).length
+ const full=calculated.filter(r=>r[1]=='lease confirmed'||r[2].missing?.length===0).length
  const blocked=entries.filter(r=>r[1]=='LPC decision'&&r[2][0]===false).length
  const actions=entries.filter(r=>r[1]=='lease confirmed')
- list.append(node('h3',calculated.length+' Prognosen · '+full+' mit vollständigen Messwerten'),node('p',actions.filter(r=>r[2][0]=='acquire').length+' gesetzt · '+actions.filter(r=>r[2][0]=='renew').length+' verlängert · '+actions.filter(r=>r[2][0]=='release').length+' freigegeben · '+blocked+' abgelehnt'))
+ list.append(node('h3',filter.value=='forecast'?calculated.length+' Prognosen · '+full+' mit vollständigen Messwerten':'Tagesübersicht'),node('p',actions.filter(r=>r[2][0]=='acquire').length+' gesetzt · '+actions.filter(r=>r[2][0]=='renew').length+' verlängert · '+actions.filter(r=>r[2][0]=='release').length+' freigegeben · '+blocked+' abgelehnt'))
  const bars=node('div','');bars.className='bars'
  for(let h=0;h<24;h++){
- const bucket=calculated.filter(r=>new Date(r[0]*1000).getHours()==h)
- const bar=node('span',String(h).padStart(2,'0'));bar.title=h+' Uhr · '+bucket.length+' Berechnungen'
- bar.style.borderTopColor=bucket.length?(bucket.some(r=>r[2].missing?.length===0)?'#007469':'#d99b37'):'#d9e3e5'
+ const bucket=entries.filter(r=>filter.value=='forecast'?r[1]=='forecast':r[1]=='lease confirmed'||r[1]=='LPC decision').filter(r=>new Date(r[0]*1000).getHours()==h)
+ const bar=node('span',String(h).padStart(2,'0'));bar.title=h+' Uhr · '+bucket.length+' Ereignisse'
+ bar.style.borderTopColor=bucket.length?(bucket.some(r=>r[1]=='lease confirmed'||r[2].missing?.length===0)?'#007469':'#d99b37'):'#d9e3e5'
  bars.append(bar)}
- list.append(bars,node('p','Stunden in Ortszeit des Browsers · Grün = vollständige Messung vorhanden, Gelb = nur Teildaten, Grau = keine Berechnung.'))
+ list.append(bars,node('p','Ortszeit des Browsers · Grün für Bestätigungen, Gelb für Anfragen ohne Bestätigung, Grau ohne LPC-Ereignis. Im Wetterarchiv bedeutet Grün vollständig und Gelb lückenhaft.'))
  let shown=0
  for(const [ts,kind,data] of entries){
  const type=kind=='forecast'?'forecast':['lease confirmed','LPC decision'].includes(kind)?'command':'issue'
@@ -147,30 +199,128 @@ function review(events,name){
  if(!$('journal').open)$('journal').showModal()
 }
 async function openReport(name){try{review(await post('journal',{name}),name)}catch(e){inform(e)}}
+const plots=new Map()
+const phases={init:'Startphase',limited:'Begrenzt',failsafe:'Ersatzbetrieb','unlimited/controlled':'Freigegeben','unlimited/autonomous':'Eigenbetrieb'}
+const comparisons={above:'Über der Grenze',within:'Im Rahmen',awaiting_sample:'Warte auf Messung',unavailable:'Messung fehlt',unrestricted:'Keine Grenze'}
+const icons={
+ link:'M8 16h-1a4 4 0 0 1 0-8h4m2 0h4a4 4 0 1 1 0 8h-4M7 12h10',
+ limit:'M5 19V5m14 14V5M9 9l-3 3 3 3m6-6 3 3-3 3M6 12h12',
+ shield:'M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 11l3 3 5-5',
+ beat:'M2 12h5l3-7 4 14 3-7h5'
+}
+const watts=v=>Number.isFinite(v)?v+' W':'—'
+const when=t=>new Date(t*1000).toLocaleTimeString('de-DE')
+const add=(el,tag,text='',cls='')=>{const x=node(tag,text);x.className=cls;el.append(x);return x}
+function metric(el,icon,label,value){
+ const box=add(el,'div','','stat'),l=add(box,'div','','metric')
+ l.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[icon]+'"/></svg>'
+ add(l,'span',label);add(box,'b',value)
+}
+function line(el,label,value){const x=add(el,'div','','row');add(x,'span',label);add(x,'b',value)}
+function button(el,label,cb,cls=''){const b=add(el,'button',label,cls);b.type='button';b.onclick=cb;return b}
+function fold(el,id,title){
+ const d=add(el,'details','','box');d.id=id;d.open=!!$(id)?.open;add(d,'summary',title);return d
+}
+function plot(el,row){
+ const a=plots.get(row.name)||[]
+ if(Number.isFinite(row.watts)&&row.last&&row.last!==a.at(-1)?.t){
+  if(row.last<(a.at(-1)?.t||0))a.length=0
+  a.push({t:row.last,v:row.watts})
+ }
+ const history=a.filter(p=>Date.now()/1000-p.t<600).slice(-150)
+ plots.set(row.name,history)
+ if(history.length<2)return
+ const box=add(el,'div','','box')
+ add(box,'h2','Stromaufnahme')
+ const first=history[0].t,end=history.at(-1).t,lo=Math.min(...history.map(p=>p.v)),hi=Math.max(...history.map(p=>p.v))
+ add(box,'small',watts(lo)+' bis '+watts(hi)+' · bis zu 10 Minuten seit dem Öffnen')
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ svg.setAttribute('class','graph');svg.setAttribute('viewBox','0 0 600 90');svg.setAttribute('preserveAspectRatio','none')
+ const path=history.map((p,i)=>(i&&p.t-history[i-1].t<=30?'L':'M')+(3+594*(p.t-first)/(end-first))+','+(45-35*(p.v-(hi+lo)/2)/Math.max(1,(hi-lo)/2))).join(' ')
+ svg.innerHTML='<path d="M0 10H600M0 45H600M0 80H600" stroke="var(--line)" stroke-dasharray="4 5"/><path d="'+path+'" stroke="#19a695" stroke-width="2.5" stroke-linejoin="round" fill="none"/>'
+ box.append(svg)
+ line(box,when(first),when(end))
+}
 function draw(row){
- let a=document.createElement('article'),s=row.status
- a.append(node('h2',row.name+'  ·  '+row.mode))
+ const a=document.createElement('article'),s=row.status||{}
  const kind=row.mode==='observe_only'?(row.source?'idm_read':'discover'):row.mode
- a.append(node('p',guidance[kind]||'Status prüfen'))
- const historyButton=node('button','14 Tage · Signale und Eingriffe');historyButton.onclick=()=>openReport(row.name);a.append(historyButton)
- if(row.journal_fault)a.append(node('aside','Protokoll konnte nicht vollständig gespeichert werden. Speicher prüfen.'))
- if(!row.running||s.register_4108=='unconfirmed')a.append(node('aside','Inaktiv oder unbestätigt • 4108 lokal prüfen'))
- const grid=node('section','')
- for(const [name,value] of [['SHIP',kind=='idm_read'?'Nicht benötigt':row.connected?'Verbunden':'Getrennt'],['LPC',s.state],['Grenze',s.effective_cap_w==null?null:s.effective_cap_w+' W'],['Messwert',(s.measured_w??row.watts)==null?null:(s.measured_w??row.watts)+' W'],['Heartbeat',s.last_heartbeat?Math.max(0,Math.floor((Date.now()-Date.parse(s.last_heartbeat))/1000))+' s':null],['Vergleich',s.comparison],['Register 4108',s.register_4108],['HA-Abfrage',row.last&&row.source?new Date(row.last*1000).toLocaleTimeString():null]]){
- const cell=node('div',name);cell.append(node('b',value??'—'));grid.append(cell)}
- a.append(grid,node('p','Lokaler SKI · '+(row.ski||'—')))
- if(row.features?.rotation&&row.source&&row.mode=='observe_only'){const r=node('button','Leseschlüssel jetzt erneuern');r.onclick=()=>action('rotate',row.name);a.append(r)}
+ const active=kind!=='off',local=kind==='idm_read',shadow=kind==='lpc_shadow',control=kind==='lpc_control',lpc=control||shadow
+ const fresh=row.running&&row.source&&Number.isFinite(row.watts)&&row.last>0
+ const confirmed=control&&row.running&&s.register_4108==='lease_confirmed'&&Number.isFinite(s.effective_cap_w)
+ const unsafe=control&&(!row.running||!['idle','lease_confirmed'].includes(s.register_4108)||s.register_4108==='lease_confirmed'&&!confirmed)
+ const top=add(a,'div','','top')
+ add(top,'b',row.name)
+ const message=!active?'Gestoppt':!row.running?'Prozess inaktiv':unsafe?'Status unklar':!row.source?'Suche läuft':!fresh?'Messwert fehlt':lpc&&!row.connected?'Partner getrennt':'Daten aktuell'
+ add(top,'span',message,'pill'+(['Suche läuft','Daten aktuell'].includes(message)?'':' attn'))
+ const hero=add(a,'div','','hero')
+ hero.innerHTML=`<svg class="art" viewBox="0 0 122 90" aria-hidden="true" fill="none" stroke="#9ce5d8" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+<circle cx="92" cy="21" r="13" fill="#ffda87" stroke="none"/><path d="M92 1v3m17 17h5M107 7l-3 3M76 6l3 4m28 22 4 3" stroke="#ffda87"/>
+<path d="M6 57 45 21l38 36H72v24H17V57Z" fill="#195459"/><path d="M45 21h26l37 36H83M101 57v24H72M9 81h105M30 81V60h14v21M39 44h12v10H39z"/>
+<path d="M59 30h18l19 19H78zM68 30l19 19m-18-9h17"/><rect x="57" y="58" width="38" height="23" rx="4" fill="#133b4c"/><circle cx="70" cy="69.5" r="7"/><path d="M70 63v7l5 3m-5-3-5 3m18-8h6m-6 4h6"/>
+<path d="M16 33q-9-9 0-18m6 14q-5-5 0-10m6 5h1" stroke="#ffda87" stroke-width="3"/></svg>`
+ add(hero,'h2',({idm_read:'Lokal · Nur lesen',discover:'Gerätesuche',lpc_shadow:'LPC · Simulation',lpc_control:'LPC · Steuerung',off:'Außer Betrieb'})[kind]||'Status prüfen')
+ add(hero,'strong',fresh?watts(row.watts):!active?'Inaktiv':!row.running?'Gestoppt':!row.source?String(row.peers.length)+' gefunden':'Keine Daten')
+ add(hero,'small',row.source?(fresh?'Elektrische Leistung · '+when(row.last):row.last?'Zuletzt gelesen um '+when(row.last):'Noch keine Messung'):'EEBUS · SHIP')
+ let msg=local?'Home Assistant liefert die Leistung der Wärmepumpe. Die Bridge kann keine Leistungsgrenze setzen.':shadow?'Anfragen werden simuliert. Die Wärmepumpe erhält keinen Steuerbefehl.':control?(confirmed?'Die Bridge hat eine Grenze von '+watts(s.effective_cap_w)+' bestätigt. Die Messung zeigt die tatsächliche Stromaufnahme.':'Die Bridge darf begrenzen. Aktuell meldet sie keine eigene Grenze.'):'Vergleiche vor der Kopplung die Gerätekennung (SKI) mit der Gegenstelle.'
+ if(!active)msg='Die alte Konfiguration ist nicht aktiv. Für einen Neustart die Anlage mit demselben Namen einrichten.'
+ else if(!row.running||unsafe)msg='Der Betriebszustand ist unklar. Prüfe Register 4108 direkt am Regler. Eine Grenze kann weiter gelten.'
+ else if(row.source&&!fresh)msg+=' Prüfe die iDM-Integration und den Lesezugang.'
+ add(hero,'p',msg)
+ if(row.journal_fault)add(a,'aside','Im Protokoll fehlen möglicherweise Ereignisse. Bitte Speicher prüfen.')
+ const tiles=add(a,'div','','metrics')
+ metric(tiles,'link','SHIP',!active?'Inaktiv':local?'Nicht benötigt':row.connected?'Verbunden':lpc?'Getrennt':'Suche')
+ metric(tiles,'shield','Steuerzugriff',control?'Freigegeben':shadow?'Simulation':local?'Nur lesen':'Aus')
+ metric(tiles,'limit',shadow?'Testgrenze':'Bridge-Grenze',!lpc?'Inaktiv':unsafe||!s.state||!row.running?'Unbekannt':s.effective_cap_w==null?'Keine':watts(s.effective_cap_w))
+ metric(tiles,'beat',lpc?'Heartbeat':'Schlüsselwechsel',lpc?(s.last_heartbeat?Math.max(0,Math.floor((Date.now()-Date.parse(s.last_heartbeat))/1000))+' s her':'Kein Signal'):row.features?.rotation?'Alle 30 Tage':'Aus')
+ const status=add(a,'div','','box half')
+ add(status,'h2',local?'Wie läuft die Verbindung?':lpc?'Netzsignal und Grenze':'Nächster Schritt')
+ if(lpc){
+  line(status,'LPC-Status',phases[s.state]||'Keine Meldung')
+  line(status,'Messvergleich',comparisons[s.comparison]||'Offen')
+  if(s.comparison==='above')line(status,'Überschreitung',watts(s.excess_w))
+  if(s.deadline)line(status,'Frist laut Protokoll',new Date(s.deadline).toLocaleString('de-DE'))
+  add(status,'p',shadow?'Die Testgrenze dient nur dem Vergleich.':s.state==='failsafe'?'Der Heartbeat fehlt. Die Ersatzgrenze kann weiter gelten.':'Register 4108 wird nur über die separat freigegebene Schnittstelle angesteuert.','hint')
+ }else if(local){
+  line(status,'iDM → Home Assistant',fresh?'Messung erhalten':'Daten fehlen')
+  line(status,'Register 4108','Kein Schreibzugriff')
+  add(status,'p','Zum lokalen Lesen ist kein EEBUS-Partner nötig. Für eine Kopplung brauchst du die geprüfte Gerätekennung der Gegenstelle.','hint')
+ }else add(status,'p',active?'Sichtbare Geräte erscheinen unter „Kopplung“. Prüfe die Kennung und starte zuerst im Beobachtungsmodus.':'Öffne „Anlage einrichten“ und wähle den gewünschten Betrieb.')
+ const log=add(a,'div','','box half')
+ add(log,'h2','Signale und Eingriffe')
+ const latest=row.history.find(x=>['lease confirmed','LPC decision'].includes(x[1]))
+ add(log,'p',!latest?(row.history.length?'Im aktuellen Protokoll gibt es keine LPC-Anfrage oder Bestätigung.':'Bisher sind keine Anfragen oder Eingriffe protokolliert.'):latest[1]==='LPC decision'?'Letzte Anfrage um '+when(latest[0])+' · '+(latest[2][0]?'angenommen':'abgelehnt'):'Zuletzt bestätigt um '+when(latest[0])+' · '+({acquire:'gesetzt',renew:'verlängert',release:'freigegeben'}[latest[2][0]]||'Änderung')+' · '+watts(latest[2][1]))
+ add(log,'p','Im Verlauf siehst du, was angefragt und was tatsächlich bestätigt wurde.','hint')
+ button(add(log,'div','','actions'),'14 Tage ansehen',()=>openReport(row.name))
+ if(fresh)plot(a,row);else if(!active)plots.delete(row.name)
+ const pair=fold(a,'pairing'+row.name,'Kopplung · '+row.peers.length+' Geräte sichtbar')
+ add(pair,'h3','Lokale Gerätekennung (SKI)');add(pair,'pre',row.ski||'Noch nicht verfügbar')
+ add(pair,'p','Prüfe die Kennungen auf beiden Geräten. Die Auswahl füllt das Formular für die Beobachtung aus. Sie startet keine Kopplung.','hint')
  for(const peer of row.peers){
- const b=node('button','Prüfen · '+peer);b.onclick=()=>{setup.elements.namedItem('name').value=row.name;setup.mode.value='lpc_shadow';mode();setup.peer.value=peer;$('wizard').open=true;setup.peer.focus()};a.append(b)}
- for(const [key,title,body] of [['cert','Öffentliche Client-CA',row.ca],['log','Verlauf · letzte 200 Ereignisse',row.history.map(([at,msg,v])=>new Date(at*1000).toLocaleString()+' · '+msg+' '+v).join('\n')]]){
- const d=node('details','');d.id=key+row.name;d.open=!!$(d.id)?.open;d.append(node('summary',title),node('pre',body));a.append(d)}
- let active=row.mode!='off',b=node('button',active?'Stoppen & Schlüssel entfernen':'SHIP-Identität zurücksetzen');b.className='danger';b.onclick=()=>action(active?'stop':'reset',row.name);a.append(b)
+  button(pair,'Prüfen · '+peer,()=>{setup.elements.namedItem('name').value=row.name;setup.mode.value='lpc_shadow';mode();setup.peer.value=peer;$('wizard').open=true;setup.peer.focus()},'soft')
+ }
+ const tech=fold(a,'tech'+row.name,'Technik und Wartung')
+ add(tech,'p','Für Wärmeprognosen und SG Ready öffne den iDM Predictive Advisor in Home Assistant.','hint')
+ for(const [key,title,body] of [['cert','Öffentliche Client-CA',row.ca],['log','Technisches Protokoll · letzte 200 Ereignisse',row.history.map(([at,msg,v])=>new Date(at*1000).toLocaleString()+' · '+msg+' '+v).join('\n')]]){
+ const d=fold(tech,key+row.name,title);add(d,'pre',body||'Keine Daten')}
+ const actions=add(tech,'div','','actions')
+ if(row.features?.rotation&&local)button(actions,'Leseschlüssel jetzt erneuern',()=>action('rotate',row.name),'soft')
+ button(actions,active?'Stoppen & Schlüssel entfernen':'SHIP-Identität zurücksetzen',()=>action(active?'stop':'reset',row.name),'danger')
  return a
 }
 async function update(){
- const r=await fetch('./state',{cache:'no-store'});if(!r.ok)throw Error('Status nicht erreichbar')
+ const r=await fetch('./state',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('Status nicht erreichbar')
  const rows=await r.json()
- $('cards').replaceChildren(...rows.map(draw))
+ const focus=document.activeElement, id=$('cards').contains(focus)?focus?.closest('details')?.id:null,tag=focus?.tagName
+ const items=rows.map(draw)
+ if(!rows.length){
+ const welcome=node('div','');welcome.className='hero'
+ add(welcome,'h2','Erste Schritte');add(welcome,'strong','Anlage verbinden');add(welcome,'p','Zum Auslesen der Wärmepumpe wähle „iDM lokal lesen“. Für einen EEBUS-Partner beginne mit der Gerätesuche.')
+ items.push(welcome)
+ if(!$('cards').children.length)$('wizard').open=true
+ }
+ $('cards').replaceChildren(...items)
+ if(id&&$(id)){const next=[...$(id).querySelectorAll(tag)].find(el=>el.textContent===focus.textContent);next?.focus({preventScroll:true})}
+ if($('notice').dataset.offline){$('notice').textContent='';delete $('notice').dataset.offline}
  $('peers').replaceChildren(...rows.flatMap(row=>row.peers.map(s=>new Option(s,s))))
 }
 setup.onsubmit=async e=>{e.preventDefault();try{await post('setup',Object.fromEntries(new FormData(setup)));$('notice').textContent='Start angefordert. Verbindung und Messwerte prüfen.';setup.reset();mode();$('wizard').open=false;await update()}catch(e){inform(e)}}
@@ -180,6 +330,6 @@ for(const slot of ['now','later']){planner.append(node('h3',slot=='now'?'Jetzt':
 for(const [k,t] of [['limited','LPC aktiv'],['defrost','Abtauung'],['fault','Störung'],['dhw','Warmwasser dringend']])input(k,t)
 planner.append(node('button','Fenster vergleichen'))
 planner.onsubmit=async e=>{e.preventDefault();try{$('result').textContent=await post('plan',Object.fromEntries(new FormData(planner)))}catch(e){inform(e)}}
-async function poll(){try{if(!window.getSelection().toString())await update()}catch(e){$('cards').replaceChildren();inform(e)}finally{setTimeout(poll,4000)}}
+async function poll(){try{await update()}catch(e){$('cards').replaceChildren();$('notice').dataset.offline='1';$('notice').textContent='Keine aktuellen Daten. Die Bridge wird erneut abgefragt.'}finally{setTimeout(poll,4000)}}
 poll()
 </script></html>

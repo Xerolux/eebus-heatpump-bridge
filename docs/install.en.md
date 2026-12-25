@@ -2,14 +2,14 @@
 
 [Experimental LPC for isolated simulations](lpc.md) · [Security](../SECURITY.md)
 
-## Linux preview 0.0.7
+## Linux preview 0.0.8
 
-Download the [release archive and SHA256SUMS](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.7). Pick amd64 for x86-64 or arm64 for AArch64. Check the archive in its download directory before extracting. Substitute arm64 below as needed.
+Download the [release archive and SHA256SUMS](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.8). Pick amd64 for x86-64 or arm64 for AArch64. Check the archive in its download directory before extracting. Substitute arm64 below as needed.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf eebus-heatpump-bridge-0.0.7-linux-amd64.tar.gz
-cd eebus-heatpump-bridge-0.0.7-linux-amd64
+tar -xzf eebus-heatpump-bridge-0.0.8-linux-amd64.tar.gz
+cd eebus-heatpump-bridge-0.0.8-linux-amd64
 ./bridge -config config.example.yaml -once
 ```
 
@@ -56,6 +56,10 @@ Add this repository to the Home Assistant app store, install the bridge and open
 ## Forecast handoff
 
 The app stops all forecast calculations on upgrade. Export prior observations from the 14-day journal before expiry. Treat the JSON file as private. Enable observation separately in IDM Heatpump 0.41.1 and revoke legacy forecast access. See the [migration guide](https://xerolux.github.io/idm-heatpump-hass/docs/configuration/#idm-predictive-advisor). Key renewal and LPC are independent.
+
+## Reading the dashboard
+
+The plant card shows measured electrical power, timestamp, connection and permissions. Local reading needs no SHIP peer. A test ceiling in shadow mode is simulated. The power graph keeps up to ten minutes of samples only in the open browser. Open the pairing and maintenance sections for identities and administrative actions. A stopped plant and an unreadable status require a local check.
 
 ## Observation journal
 

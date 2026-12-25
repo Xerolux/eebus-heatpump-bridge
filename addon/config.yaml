@@ -1,5 +1,5 @@
 name: EEBUS Heat Pump Bridge
-version: "0.0.7"
+version: "0.0.8"
 slug: eebus_heatpump_bridge
 description: Local SHIP discovery, LPC observation and optional experimental iDM control
 url: https://github.com/Xerolux/eebus-heatpump-bridge
