@@ -177,8 +177,8 @@ def configure(data):
     config = {"plant_id": folder.name, "mode": "observe_only", "poll_interval": "5s", "eebus": bus}
     files = {}
     local = data["mode"] == "idm_read"
-    features = {"forecast": data.get("live") == "on", "rotation": data.get("rotation") == "on"}
-    if features["forecast"] and (data.get("ack") != "PROGNOSE" or data["mode"] not in ("idm_read", "lpc_shadow")):
+    features = {"forecast": False, "rotation": data.get("rotation") == "on"}
+    if data.get("live") == "on":
         raise ValueError
     if features["rotation"] and (data["mode"] == "discover" or (data["origin"] != live.LOCAL and not data.get("mtls"))):
         raise ValueError
@@ -332,7 +332,7 @@ def maintain(folder, state, config, features):
     for _ in range(10):
         if state.get("last") or state["stop"].wait(0.5):
             break
-    next_forecast = next_key = 0
+    next_key = 0
     while not state["stop"].is_set():
         now = time.monotonic()
         if features.get("rotation") is True and now >= next_key:
@@ -343,21 +343,6 @@ def maintain(folder, state, config, features):
                         event(folder, "Control key renewed" if control else "Read key renewed")
                 except (ValueError, OSError, http.client.HTTPException):
                     event(folder, "Key renewal deferred • inspect permission and lease")
-        if features.get("forecast") is True and now >= next_forecast and not state["stop"].is_set():
-            next_forecast = now + 900
-            try:
-                result = live.forecast(folder, ha)
-                if features.get("forecast") is not True:
-                    continue
-                result["watts"] = state.get("watts") if time.time() - state.get("last", 0) < 30 else None
-                record(folder, "forecast", result)
-                state["assessment"] = result
-                event(folder, "Live forecast", [result["window"], result["info"]])
-            except (ValueError, TypeError, KeyError, OverflowError, OSError, http.client.HTTPException):
-                state["assessment"] = None
-                if features.get("forecast") is True:
-                    record(folder, "unavailable", {})
-                    event(folder, "Live forecast unavailable")
         state["stop"].wait(30)
 
 
@@ -369,6 +354,7 @@ def launch(folder):
     config = json.loads((folder / "config.json").read_text())
     path = folder / "features.json"
     features = json.loads(path.read_text()) if path.exists() else {}
+    features["forecast"] = False
     state["features"] = features
     state["source"] = "idm_bridge" in config
     if state["source"] and any(features.values()):
@@ -426,7 +412,6 @@ def overview():
                 source=state.get("source", False),
                 watts=state.get("watts") if state.get("source") and time.time() - state.get("last", 0) < 30 else None,
                 features=state.get("features", {}),
-                assessment=state.get("assessment"),
                 journal_fault=state.get("journal_fault", False),
                 ski=state.get("ski"),
                 peers=[k for k, t in state.get("peers", {}).copy().items() if time.time() - t < 300],
@@ -486,13 +471,6 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(json.dumps(plan(data)))
                 if self.path == "/setup":
                     configure(data)
-                elif self.path == "/forecast-off":
-                    folder = directory(data["name"])
-                    state = RUN[folder]
-                    state["features"]["forecast"] = False
-                    save(folder / "features.json", json.dumps(state["features"]))
-                    state.pop("assessment", None)
-                    event(folder, "Live forecast disabled")
                 elif self.path == "/rotate":
                     folder = directory(data["name"])
                     state = RUN[folder]

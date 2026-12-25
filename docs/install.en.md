@@ -2,14 +2,14 @@
 
 [Experimental LPC for isolated simulations](lpc.md) · [Security](../SECURITY.md)
 
-## Linux preview 0.0.5
+## Linux preview 0.0.6
 
-Download the [release archive and SHA256SUMS](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.5). Pick amd64 for x86-64 or arm64 for AArch64. Check the archive in its download directory before extracting. Substitute arm64 below as needed.
+Download the [release archive and SHA256SUMS](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.6). Pick amd64 for x86-64 or arm64 for AArch64. Check the archive in its download directory before extracting. Substitute arm64 below as needed.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf eebus-heatpump-bridge-0.0.5-linux-amd64.tar.gz
-cd eebus-heatpump-bridge-0.0.5-linux-amd64
+tar -xzf eebus-heatpump-bridge-0.0.6-linux-amd64.tar.gz
+cd eebus-heatpump-bridge-0.0.6-linux-amd64
 ./bridge -config config.example.yaml -once
 ```
 
@@ -53,10 +53,9 @@ Local automated tests cover the scenario logic, simulated schedule, and read-onl
 Add this repository to the Home Assistant app store, install the bridge and open its admin panel. Start discovery with a unique name, SHIP port and LAN interface. Compare the peer SKI out of band. Stop discovery and configure observation first. Use a separate port, entry and identity for each plant. The application stores local keys under /data. Protect backups. After a restart, experimental control requires fresh approval. Read the [commissioning guide](../addon/DOCS.md).
 
 
-## Experimental read-only forecast
+## Forecast handoff
 
-Off by default. Early predictions can be wrong. Enable the selected sources in IDM Heatpump 0.40.1 and explicitly acknowledge the warning in the observation wizard by typing PROGNOSE. The app records a weather window every 15 minutes. It cannot issue a forecast-based setpoint or LPC command. Disable it in the plant card and revoke source sharing in HA. Plain HTTP is restricted to the exact same-host read origin http://127.0.0.1:8123 in the application. Enable rotation on both sides to replace dedicated keys after 30 days. Control rotation requires mutual TLS and an idle lease.
-
+The app stops all forecast calculations on upgrade. Export prior observations from the 14-day journal before expiry. Treat the JSON file as private. Enable observation separately in IDM Heatpump 0.41.0 and revoke legacy forecast access. See the [migration guide](https://xerolux.github.io/idm-heatpump-hass/docs/configuration/#idm-smart-energy-optimizer). Key renewal and LPC are independent.
 
 ## Observation journal
 

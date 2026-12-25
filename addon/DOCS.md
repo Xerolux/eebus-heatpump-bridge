@@ -1,12 +1,10 @@
-# EEBUS Heat Pump Bridge · 0.0.5
+# EEBUS Heat Pump Bridge · 0.0.6
 
-## Live-Prognose · standardmäßig aus
+## Umzug der Live-Prognose
 
-**Sehr frühe experimentelle Entwicklung.** Messungen können fehlen oder verzögert sein. Wolken und Temperaturen sind keine Vorhersage des PV-Ertrags. Die Einschätzung kann falsch sein. Sie darf keine Schaltung auslösen. Die Prognose ändert weder Sollwerte noch Heizpläne. Sie ist im Modus für Register 4108 gesperrt.
+Ab 0.0.6 beendet die Bridge die Prognoseberechnung auch bei bestehenden Installationen. SHIP, SPINE, LPC und Schlüsselwechsel bleiben getrennt. Alte Wetterdaten im 14-Tage-Rückblick rechtzeitig über „Alte Prognosen exportieren“ sichern. Die Datei enthält private Messwerte.
 
-1. In iDM Heatpump 0.40.1 im Lesemenü Wetter in °C und die gewünschten Quellen angeben. Datenweitergabe ausdrücklich bestätigen. Pro Schlüssel nur eine App. Netzexport, PV, Batterieentladung, bivalenter Heizstab und AC THOR benötigen W oder kW. Ladestand in Prozent, Verdichterlaufzeit in Minuten, Warmwassergerät und Summenstörung separat auswählen.
-2. In der App „iDM lokal lesen“ wählen. Nur auf demselben Host ist `http://127.0.0.1:8123` als Leseadresse möglich. Sonst HTTPS verwenden. Eintrags-ID und Leseschlüssel eintragen. Das Formular mit der Warnung lesen, aktiv zustimmen und PROGNOSE eingeben. Die App bewertet alle 15 Minuten bis zu 24 Stunden nach Temperatur, Bewölkung und optional vollständigem Stundentarif. Aktuelle Verbrauchsdaten werden separat geprüft. Messwerte ohne Meldung seit 15 Minuten fehlen bewusst. Fehlende Werte sind keine Nullen.
-3. Über „Live-Prognose deaktivieren“ stoppen. Für vollständigen Widerruf die Freigabe in der Integration entfernen. Lokale Verlaufseinträge bleiben bis zur Verdrängung erhalten.
+Den [iDM Smart Energy Optimizer](https://xerolux.github.io/idm-heatpump-hass/docs/de/configuration/#idm-smart-energy-optimizer) ab iDM Heatpump 0.41.0 separat aktivieren und die bisherige Prognosefreigabe entziehen. Frühes Experiment, standardmäßig aus. Nur Beobachtung. Die neue Funktion benötigt keine Bridge.
 
 ## Schlüsselwechsel
 

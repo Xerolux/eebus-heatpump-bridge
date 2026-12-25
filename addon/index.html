@@ -6,7 +6,7 @@
 article,details.panel{background:white;border:1px solid #d5e0e2;border-radius:18px;padding:20px;margin-bottom:16px}summary{cursor:pointer;font-size:18px;font-weight:650}p{max-width:76ch}form,section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px}form>p,form>fieldset,form>div,form>h3{grid-column:1/-1;margin:0}fieldset{border:0;padding:0;min-width:0}label{display:block;font-size:14px}button,input,textarea,select{font:inherit;border:1px solid #b1c6cb;border-radius:8px;padding:10px;width:100%;margin-top:5px;color:inherit;background:#f8fbfb}button{background:#006c63;border:0;color:white;cursor:pointer;font-weight:650;width:auto;padding-inline:16px}button:hover{background:#00544d}button.danger{background:#8c3530}input[type=checkbox]{width:auto;margin-right:8px}article section div{background:#f3f8f8;padding:12px;border-radius:10px}b{display:block;font-size:20px;overflow-wrap:anywhere}code,pre{white-space:pre-wrap;overflow-wrap:anywhere}aside{padding:10px;background:#fff0d4;border-radius:8px;color:#7a400c}aside:empty{display:none}output{display:block;margin:12px 0;font-weight:600}details{margin-top:14px}h2{margin:0 0 10px}#notice{position:sticky;top:4px;z-index:1}
 dialog{width:min(920px,96vw);max-height:92vh;border:none;border-radius:20px;padding:24px;color:inherit}dialog::backdrop{background:#102e3d99}dialog button{float:right}dialog section{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}dialog section div{font-size:13px;border-radius:9px;padding:10px;background:#eef5f5}dialog summary{font-size:15px;padding:10px 0;border-top:1px solid #d5e0e2}.bars{display:grid;grid-template-columns:repeat(24,1fr);gap:2px}.bars span{border-top:22px solid;text-align:center;font-size:11px}@media(max-width:550px){.bars{grid-template-columns:repeat(12,1fr)}dialog{padding:14px}dialog button{float:none}}
 </style>
-<small>XEROLUX　 /　 EEBUS　 0.0.5</small>
+<small>XEROLUX　 /　 EEBUS　 0.0.6</small>
 <h1>Wärmepumpen & Netzsteuerung</h1>
 <aside id="notice" role="status"></aside>
 <main id="cards"></main><dialog id="journal"><div id="report"></div></dialog>
@@ -29,9 +29,7 @@ dialog{width:min(920px,96vw);max-height:92vh;border:none;border-radius:20px;padd
 <label>Private Server-CA · optional<textarea name="ca" placeholder="PEM-Zertifikat"></textarea></label>
 <label><input name="mtls" type="checkbox">Client-Zertifikat senden</label></section>
 <label><input name="rotation" type="checkbox">Automatisch alle 30 Tage Schlüssel ersetzen · nur direkt lokal für Lesen oder mit mTLS</label>
-<div id="forecast"><aside><strong>Live-Prognose · sehr frühe experimentelle Funktion</strong><p>Die Berechnung kann falsch sein, etwa bei wechselhaftem Wetter, verzögerten Messungen oder fehlenden Tarifen. Alle 15 Minuten werden freigegebene Werte und Wetterdaten gelesen und das Ergebnis lokal protokolliert. Keine Änderung von Sollwerten, Betriebsart oder Leistungsgrenze. Niemals als automatische Schaltfreigabe verwenden.</p>
-<label><input name="live" type="checkbox">Ich verstehe die Unsicherheit und aktiviere die reine Prognose bewusst.</label>
-<label id="acklabel" hidden>Zur Bestätigung PROGNOSE eingeben<input name="ack" pattern="PROGNOSE" disabled></label></aside></div>
+<aside>Wärmeprognosen laufen ab iDM Heatpump 0.41.0 direkt in Home Assistant. Den experimentellen Beobachtungsmodus unter „Konfigurieren → iDM Smart Energy Optimizer“ aktivieren. Vorhandene Prognosen lassen sich im Rückblick exportieren.</aside>
 <p>Für mTLS zuerst die öffentliche Client-CA dieser Anlage im HA-Eintrag hinterlegen. Nur eigene Testgeräte verbinden.</p>
 </fieldset>
 <fieldset id="control" disabled hidden>
@@ -46,18 +44,12 @@ dialog{width:min(920px,96vw);max-height:92vh;border:none;border-radius:20px;padd
 const $=id=>document.getElementById(id),setup=$('setup'),planner=$('planner'),token='__TOKEN__'
 function node(tag,text){const n=document.createElement(tag);n.textContent=text;return n}
 function mode(){
- const local=setup.mode.value=='idm_read', allowed=local||setup.mode.value=='lpc_shadow'
+ const local=setup.mode.value=='idm_read'
  $('peerlabel').hidden=setup.peer.disabled=local
  if(local&&!setup.origin.value)setup.origin.value='http://127.0.0.1:8123'
  if(!local&&setup.origin.value=='http://127.0.0.1:8123')setup.origin.value=''
- $('forecast').hidden=setup.live.disabled=!allowed
- if(!allowed)setup.live.checked=false
- $('acklabel').hidden=setup.ack.disabled=!setup.live.checked
- setup.ack.required=setup.live.checked
- if(!setup.live.checked)setup.ack.value=''
  for(const [id,show] of [['pair',setup.mode.value!='discover'],['control',setup.mode.value=='lpc_control']])$(id).disabled=$(id).hidden=!show}
 setup.mode.onchange=mode
-setup.live.onchange=mode
 mode()
 async function post(path,data){
  const r=await fetch('./'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Bridge-CSRF':token},body:JSON.stringify(data)})
@@ -66,14 +58,25 @@ async function post(path,data){
 }
 function inform(e){$('notice').textContent=e.message}
 async function action(op,name){
- if(!confirm(op=='forecast-off'?'Live-Prognose und neue Protokolleinträge deaktivieren?':op=='rotate'?'Leseschlüssel sofort ersetzen? Der bisherige Schlüssel wird ungültig.':op=='stop'?'Anlage stoppen und API-Schlüssel entfernen? Danach 4108 am Regler prüfen.':'SHIP-Identität löschen? Danach ist eine neue Kopplung erforderlich.'))return
- try{await post(op,{name});$('notice').textContent=op=='forecast-off'?'Prognose deaktiviert. Zum vollständigen Widerruf auch die HA-Freigabe entfernen.':op=='rotate'?'Leseschlüssel erneuert.':'Lokalen Status und Freigabe am Regler prüfen.';await update()}catch(e){inform(e)}
+ if(!confirm(op=='rotate'?'Leseschlüssel sofort ersetzen? Der bisherige Schlüssel wird ungültig.':op=='stop'?'Anlage stoppen und API-Schlüssel entfernen? Danach 4108 am Regler prüfen.':'SHIP-Identität löschen? Danach ist eine neue Kopplung erforderlich.'))return
+ try{await post(op,{name});$('notice').textContent=op=='rotate'?'Leseschlüssel erneuert.':'Lokalen Status und Freigabe am Regler prüfen.';await update()}catch(e){inform(e)}
 }
 const meterLabels={pv:'PV in W',export:'Netzeinspeisung in W',soc:'Ladestand in %',heater:'Heizstab in W',thor:'AC THOR in W',battery:'Batterieentladung in W',runtime:'Takt in min',dhw_gap:'Warmwasser bis Soll in K',fault:'Summenstörung'}
 function review(events,name){
  const box=$('report');box.replaceChildren()
  const close=node('button','Schließen'); close.onclick=()=>{$('journal').close()}
  box.append(close,node('h2','14 Tage im Rückblick · '+name))
+ const exp=node('button','Alte Prognosen exportieren')
+ const history=events.filter(r=>['forecast','unavailable'].includes(r[1])).sort((a,b)=>a[0]-b[0])
+ exp.disabled=!history.length
+ exp.onclick=()=>{
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(history)],{type:'application/json'}))
+ link.download='idm-forecast.json'
+ link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+ }
+ box.append(exp)
  const forecasts=events.filter(r=>r[1]=='forecast'), confirmed=events.filter(r=>r[1]=='lease confirmed')
  const stats=node('section','')
  for(const [label,value] of [['Berechnungen',forecasts.length],['Prognose-Eingriffe',0],['LPC neu gesetzt',confirmed.filter(r=>r[2][0]=='acquire').length],['Datenabrufe fehlgeschlagen',events.filter(r=>r[1]=='unavailable').length]]){
@@ -146,15 +149,6 @@ function draw(row){
  for(const [name,value] of [['SHIP',row.connected?'Verbunden':'Getrennt'],['LPC',s.state],['Grenze',s.effective_cap_w==null?null:s.effective_cap_w+' W'],['Messwert',(s.measured_w??row.watts)==null?null:(s.measured_w??row.watts)+' W'],['Heartbeat',s.last_heartbeat?Math.max(0,Math.floor((Date.now()-Date.parse(s.last_heartbeat))/1000))+' s':null],['Vergleich',s.comparison],['Register 4108',s.register_4108],['HA-Abfrage',row.last&&row.source?new Date(row.last*1000).toLocaleTimeString():null]]){
  const cell=node('div',name);cell.append(node('b',value??'—'));grid.append(cell)}
  a.append(grid,node('p','Lokaler SKI · '+(row.ski||'—')))
- if(row.source&&!row.features?.forecast)a.append(node('p','Live-Prognose aus'))
- if(row.features?.forecast){
- const disable=node('button','Live-Prognose deaktivieren');disable.onclick=()=>action('forecast-off',row.name);a.append(disable)
- const p=row.assessment
- a.append(node('aside','Versuch · Prognose aktiv · nur Protokollierung · keine Steuerung'))
- if(p&&Date.now()/1000-p.observed<1000){
- a.append(node('p',p.info),node('p','Wetterfenster ab '+new Date(p.window).toLocaleString()+' · '+p.temperature+' °C · '+p.cloud+' % Wolken · '+p.samples+' Stunden verglichen · '+(p.price==null?'ohne Tarif':p.price+' €/kWh')),node('p',p.missing.length?'Fehlend oder veraltet · '+p.missing.map(k=>({pv:'PV',export:'Einspeisung',soc:'Ladestand',heater:'Heizstab',thor:'AC THOR',battery:'Batterieentladung',runtime:'Laufzeit',dhw_gap:'Warmwasser',fault:'Summenstörung'}[k]||k)).join(', '):'Alle Eingänge vorhanden'))
- }else a.append(node('p','Noch keine aktuelle Einschätzung. Datenquellen und Freigabe prüfen.'))
- }
  if(row.features?.rotation&&row.source&&row.mode=='observe_only'){const r=node('button','Leseschlüssel jetzt erneuern');r.onclick=()=>action('rotate',row.name);a.append(r)}
  for(const peer of row.peers){
  const b=node('button','Prüfen · '+peer);b.onclick=()=>{setup.elements.namedItem('name').value=row.name;setup.mode.value='lpc_shadow';mode();setup.peer.value=peer;$('wizard').open=true;setup.peer.focus()};a.append(b)}
