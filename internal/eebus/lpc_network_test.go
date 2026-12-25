@@ -2,6 +2,7 @@ package eebus
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -73,7 +74,7 @@ func TestLPCNetwork(t *testing.T) {
 		}
 	}
 	check(4200)
-	send, waitUpdate := startGuard(t, guard, peer, cfg.Interfaces)
+	send, waitUpdate, _ := startGuard(t, guard, peer, cfg.Interfaces)
 	send(uc.LoadLimit{Value: 3200, IsActive: true, Duration: 3 * time.Second}, true)
 	check(3200)
 	waitUpdate()
@@ -88,7 +89,7 @@ func TestLPCNetwork(t *testing.T) {
 	check(6500)
 }
 
-func startGuard(t *testing.T, guard, peer string, interfaces []string) (func(uc.LoadLimit, bool), func()) {
+func startGuard(t *testing.T, guard, peer string, interfaces []string) (func(uc.LoadLimit, bool), func(), *eg.LPC) {
 	t.Helper()
 	logger := slog.Default()
 	cert, err := loadIdentity(guard, "guard")
@@ -165,5 +166,71 @@ func startGuard(t *testing.T, guard, peer string, interfaces []string) (func(uc.
 	}
 	waitUpdate()
 	time.Sleep(time.Second)
-	return send, waitUpdate
+	return send, waitUpdate, guardUC
+}
+
+// TestHeartbeatLoss uses wall time to cover the actual stack and the one-second
+// status publisher together. Keep the two-hour hold boundary in the unit test.
+func TestHeartbeatLoss(t *testing.T) {
+	iface := os.Getenv("EEBUS_TEST_INTERFACE")
+	if iface == "" || os.Getenv("EEBUS_LONG_TEST") != "1" {
+		t.Skip("requires isolated network and EEBUS_LONG_TEST=1")
+	}
+	dir := t.TempDir()
+	guard := filepath.Join(dir, "guard.pem")
+	fallback := plant.Watts(4200)
+	cfg := Config{
+		Port: freePort(t), Interfaces: []string{iface}, IdentityFile: filepath.Join(dir, "bridge.pem"),
+		PeerSKI: testSKI(t, guard, "guard"),
+		LPC:     &LPCConfig{Nominal: 8000, Failsafe: &fallback, Hold: 2 * time.Hour, StatusDir: dir},
+		ITPCM:   &ITPCMConfig{RequestTimeout: 15 * time.Second, UnsolicitedDelay: time.Second},
+	}
+	peer := testSKI(t, cfg.IdentityFile, "bridge")
+	sim := &simulator.Simulator{Power: 6500}
+	stop, err := StartWithObserver(cfg, "bridge", slog.Default(), sim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	send, update, ucGuard := startGuard(t, guard, peer, cfg.Interfaces)
+	wait := func(state phase, w plant.Watts, beat bool) lpcStatus {
+		t.Helper()
+		until := time.Now().Add(10 * time.Second)
+		for time.Now().Before(until) {
+			raw, err := os.ReadFile(filepath.Join(dir, "lpc-status.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var status lpcStatus
+			if err = json.Unmarshal(raw, &status); err != nil {
+				t.Fatal(err)
+			}
+			sample, err := sim.ReadState(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if status.Simulated && status.State == state && status.Ceiling != nil && *status.Ceiling == w && sample.ElectricalPower == w && (status.Heartbeat != nil) == beat && time.Since(status.At) < 3*time.Second {
+				return status
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		t.Fatalf("no matching %s status at %d W", state, w)
+		return lpcStatus{}
+	}
+	send(uc.LoadLimit{Value: 2700, IsActive: true}, true)
+	update()
+	ucGuard.StopHeartbeat()
+	initial := wait(limited, 2700, true)
+	time.Sleep(time.Until(initial.Heartbeat.Add(117 * time.Second)))
+	wait(limited, 2700, true)
+	fallbackStatus := wait(failsafe, 4200, false)
+	if fallbackStatus.At.Sub(*initial.Heartbeat) < 120*time.Second {
+		t.Fatal("early fallback")
+	}
+	send(uc.LoadLimit{Value: 1000, IsActive: true}, false)
+	wait(failsafe, 4200, false)
+	ucGuard.StartHeartbeat()
+	wait(failsafe, 4200, true)
+	send(uc.LoadLimit{Value: 2400, IsActive: true}, true)
+	wait(limited, 2400, true)
 }

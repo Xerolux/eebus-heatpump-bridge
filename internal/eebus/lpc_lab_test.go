@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/Xerolux/eebus-heatpump-bridge/internal/plant"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/Xerolux/eebus-heatpump-bridge/internal/plant"
 	uc "github.com/enbility/eebus-go/usecases/api"
 )
 
@@ -26,7 +26,7 @@ func TestLabGuard(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "peer"), []byte(ski), 0600); err != nil {
 		t.Fatal(err)
 	}
-	send, update := startGuard(t, guard, peer, []string{"test0"})
+	send, update, _ := startGuard(t, guard, peer, []string{"test0"})
 	send(uc.LoadLimit{Value: 3200, IsActive: true, Duration: 45 * time.Second}, true)
 	update()
 	wait := func(name string) {
@@ -46,7 +46,7 @@ func TestLabGuard(t *testing.T) {
 	wait("released")
 }
 
-func TestShadowComparison(t *testing.T) {
+func TestSimulatorDoesNotPublishShadowMeasurements(t *testing.T) {
 	s := lpcServer{}
 	s.state = limited
 	s.watts = 0

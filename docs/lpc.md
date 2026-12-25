@@ -17,6 +17,8 @@ unshare -Urn sh -ec '
 '
 ```
 
+To exercise a real 120-second heartbeat outage, set `EEBUS_LONG_TEST=1` alongside `EEBUS_TEST_INTERFACE=test0` and replace `TestLPCNetwork` with `TestHeartbeatLoss`. This checks the published status and simulated consumption before and after the watchdog, denies a command before heartbeat recovery and requires a new command after recovery.
+
 If user namespaces are disabled, use the isolated GitHub Actions job. The fixture starts at 6,500 W, applies a 4,200 W startup cap, accepts 3,200 W for three seconds, rejects 9,000 W above its 8,000 W nominal rating, returns to baseline and tests a zero-watt limit followed by release. All values are examples.
 
 ## Run with your own test peer
