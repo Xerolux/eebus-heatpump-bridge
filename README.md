@@ -15,6 +15,8 @@ Die aktuelle Version startet im Beobachtungsmodus mit einem Simulator. Sie erfas
 
 Die optionale [JSON-Statusdatei](docs/lpc.md) zeigt den letzten Heartbeat, das wirksame Limit und die Frist. Die Kennzeichnung `simulated: true` bleibt immer gesetzt. Home Assistant darf die Datei im Testsystem nur lesen. Bei mehr als fünf Sekunden alten Daten ist der Zustand unbekannt.
 
+[Hardwaretest am Navigator 10](docs/lpc.md#navigator-10-field-observation) · Bei 1 kW stoppte der Verdichter. Nach Rücknahme lief er rund elf Minuten später wieder an. Der Test erfolgte direkt per Modbus, unabhängig von der Bridge. Für die Beobachtung werden keine Fachmanncodes benötigt.
+
 ## Start
 
 Einmalige Beobachtung mit Go 1.26.12 oder neuer:
