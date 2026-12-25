@@ -1,0 +1,32 @@
+plant_id: demo
+mode: observe_only
+poll_interval: 10s
+simulator:
+  electrical_power_w: 1500
+
+# Optional für SHIP/SPINE im lokalen Netz.
+# eebus:
+#   port: 4712
+#   identity_file: .local/ship-identity.pem
+#   interfaces: [eth0]
+#   peer_ski: ""
+#   itpcm:
+#     request_timeout: 30s
+#     unsolicited_delay: 10s
+#     plan_history_file: .local/plans.jsonl
+
+# Optionales Simulationsmodell. Unter simulator ergänzen.
+#   shift_w: 250
+#   storage_quarters: 4
+
+# Alternative zum gesamten simulator-Block. Liest eine Leistungsentität.
+# home_assistant:
+#   url: http://homeassistant.local:8123
+#   token_file: .local/ha-token
+#   power_entity: sensor.waermepumpe_leistung
+
+# Alternative zum simulator- oder home_assistant-Block, mit IDM-Schlüssel.
+# idm_bridge:
+#   url: https://homeassistant.example.lan
+#   entry_id: ID_AUS_DEN_IDM_OPTIONEN
+#   key_file: .local/idm-bridge-key

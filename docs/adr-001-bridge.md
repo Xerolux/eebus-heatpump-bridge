@@ -1,0 +1,16 @@
+# ADR 001 — Eigenständige Bridge
+
+**Entscheidung.** ITPCM läuft als lokaler Go-Dienst in einem eigenen Repository. Die Bridge spricht EEBUS zum HEMS und die lokale HA-API zur Anlage. Die bestehende IDM-Custom-Integration bleibt der einzige von der Bridge genutzte Weg zur Wärmepumpe. Ein späteres Home-Assistant-Add-on kann denselben Dienst paketieren. Zu Beginn startet der Dienst mit Simulator und Beobachtungsbetrieb.
+
+EEBUS benötigt einen eigenen Lebenszyklus für Discovery, Pairing, Trust und Zertifikate. Die Prozessgrenze erlaubt unabhängige Releases und Tests und hält diese Aufgaben aus den Modbus- und Web-Clients der IDM-Integration heraus. HA-Verfügbarkeit und die Aktualität der Entitäten sind damit explizite Betriebsabhängigkeiten. Die Bridge setzt bei fehlenden oder veralteten Daten ihre Flexibilitätszusage aus.
+
+**Stack-Kandidat.** eebus-go, Commit `425d52f60c55fe20ad9e0dbdbc55ffafbb49366a`, verwendet ship-go `v0.6.1-0.20260518113001-134687068e3c` und spine-go `v0.7.1-0.20260520153416-0104ce40c885`. Alle drei Bibliotheken stehen unter MIT. `examples/heatpump/main.go` und `examples/hems/main.go` belegen vorhandene Einstiegspunkte für beide Seiten. `features/client/incentivetable.go` und `features/client/timeseries.go` enthalten wiederverwendbare Bausteine. Die CEVC-Implementierung nutzt verwandte Features. Unter `usecases/` gibt es an diesem Stand keine ITPCM-Implementierung. Die Generic-Geräteklasse im Wärmepumpenbeispiel ist kein Nachweis für die ITPCM-Rollenzuordnung. Go und der Stack sind die vorläufige Wahl. Die Normprüfung entscheidet, welche Feature-Erweiterungen der Stack braucht. [Quellstand](https://github.com/enbility/eebus-go/tree/425d52f60c55fe20ad9e0dbdbc55ffafbb49366a)
+
+## Priorisierte Issue-Entwürfe
+
+1. **M0 — Spezifikationen und Rollen abschließen.** ITPCM 1.0.0, SPINE 1.3.0 und SHIP 1.0.1 sind in der Protokollmatrix erfasst. Der Stack-Abgleich ist statisch belegt. Auswahl des Ziel-HEMS oder eines unabhängigen Testpartners ist Teil der Vorbereitung von M2.
+2. **M1 — Simulator und Dienstgerüst.** Im Workspace umgesetzt mit Go-Modul, typisiertem Lesevertrag, YAML, Docker und CI. Steuerungsoperationen werden mit dem Ausführungsmeilenstein ergänzt.
+3. **M2 — SHIP/SPINE anbinden.** Stack-Versionen sind im Go-Modul festgeschrieben. Pairing mit einer manuell hinterlegten Peer-SKI, persistente lokale Identität, Reconnect und Detailed Discovery stehen lokal zur Prüfung bereit. Abnahme mit unabhängigem Peer offen.
+4. **M3 — ITPCM ergänzen.** Optionsserver und Grundlogik sind implementiert. Verhandlungsoptionen, Teilupdates, Inhaltsprüfung, SPINE-Schreibpfad und TimeSeries-Ausgabe sind lokal implementiert. Die vollständige Interoperabilitätsabnahme steht aus.
+5. **M4/M5 — Planer und HA-Beobachtung.** Der Simulator nutzt einen idealisierten Speicher mit konstanter Grundlast. Der lesende HA-Adapter ist mit einem lokalen HTTP-Testserver geprüft. Anlagenspezifisches thermisches Modell und gemessene Aktualität stehen aus.
+6. **M6–M8 — Ausführung, Pilotbetrieb und Release.** Erst sichere Rücknahme und Fehlerfälle im Simulator nachweisen. Beaufsichtigte Geräteprüfung nach Freigabe, anschließend Interoperabilitätsnachweis und Veröffentlichung.
