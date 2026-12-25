@@ -7,5 +7,5 @@ FROM python:3.14-alpine
 RUN apk add --no-cache ca-certificates openssl
 COPY --from=build /bridge /bridge
 WORKDIR /app
-COPY app.py live.py planner.py index.html ./
+COPY app.py live.py journal.py planner.py index.html ./
 ENTRYPOINT ["python3","-B","/app/app.py"]

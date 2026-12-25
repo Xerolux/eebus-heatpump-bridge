@@ -4,11 +4,12 @@
 <style>
 *{box-sizing:border-box}body{margin:0 auto;padding:24px;max-width:1120px;background:#eff4f4;color:#163448;font:15px/1.5 system-ui}h1{font-size:clamp(24px,4vw,36px);letter-spacing:-.04em;margin:8px 0 24px}small{font-weight:bold;letter-spacing:.13em;color:#007469}
 article,details.panel{background:white;border:1px solid #d5e0e2;border-radius:18px;padding:20px;margin-bottom:16px}summary{cursor:pointer;font-size:18px;font-weight:650}p{max-width:76ch}form,section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px}form>p,form>fieldset,form>div,form>h3{grid-column:1/-1;margin:0}fieldset{border:0;padding:0;min-width:0}label{display:block;font-size:14px}button,input,textarea,select{font:inherit;border:1px solid #b1c6cb;border-radius:8px;padding:10px;width:100%;margin-top:5px;color:inherit;background:#f8fbfb}button{background:#006c63;border:0;color:white;cursor:pointer;font-weight:650;width:auto;padding-inline:16px}button:hover{background:#00544d}button.danger{background:#8c3530}input[type=checkbox]{width:auto;margin-right:8px}article section div{background:#f3f8f8;padding:12px;border-radius:10px}b{display:block;font-size:20px;overflow-wrap:anywhere}code,pre{white-space:pre-wrap;overflow-wrap:anywhere}aside{padding:10px;background:#fff0d4;border-radius:8px;color:#7a400c}aside:empty{display:none}output{display:block;margin:12px 0;font-weight:600}details{margin-top:14px}h2{margin:0 0 10px}#notice{position:sticky;top:4px;z-index:1}
+dialog{width:min(920px,96vw);max-height:92vh;border:none;border-radius:20px;padding:24px;color:inherit}dialog::backdrop{background:#102e3d99}dialog button{float:right}dialog section{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}dialog section div{font-size:13px;border-radius:9px;padding:10px;background:#eef5f5}dialog summary{font-size:15px;padding:10px 0;border-top:1px solid #d5e0e2}.bars{display:grid;grid-template-columns:repeat(24,1fr);gap:2px}.bars span{border-top:22px solid;text-align:center;font-size:11px}@media(max-width:550px){.bars{grid-template-columns:repeat(12,1fr)}dialog{padding:14px}dialog button{float:none}}
 </style>
-<small>XEROLUX　 /　 EEBUS　 0.0.4</small>
+<small>XEROLUX　 /　 EEBUS　 0.0.5</small>
 <h1>Wärmepumpen & Netzsteuerung</h1>
 <aside id="notice" role="status"></aside>
-<main id="cards"></main>
+<main id="cards"></main><dialog id="journal"><div id="report"></div></dialog>
 <details class="panel" id="wizard" open><summary>Anlage einrichten</summary>
 <p>Erst suchen, dann den SKI am Gegenüber vergleichen. Vor der Kopplung die Suche stoppen. Der lokale SHIP-Schlüssel bleibt dabei erhalten.</p>
 <form id="setup" autocomplete="off">
@@ -68,9 +69,78 @@ async function action(op,name){
  if(!confirm(op=='forecast-off'?'Live-Prognose und neue Protokolleinträge deaktivieren?':op=='rotate'?'Leseschlüssel sofort ersetzen? Der bisherige Schlüssel wird ungültig.':op=='stop'?'Anlage stoppen und API-Schlüssel entfernen? Danach 4108 am Regler prüfen.':'SHIP-Identität löschen? Danach ist eine neue Kopplung erforderlich.'))return
  try{await post(op,{name});$('notice').textContent=op=='forecast-off'?'Prognose deaktiviert. Zum vollständigen Widerruf auch die HA-Freigabe entfernen.':op=='rotate'?'Leseschlüssel erneuert.':'Lokalen Status und Freigabe am Regler prüfen.';await update()}catch(e){inform(e)}
 }
+const meterLabels={pv:'PV in W',export:'Netzeinspeisung in W',soc:'Ladestand in %',heater:'Heizstab in W',thor:'AC THOR in W',battery:'Batterieentladung in W',runtime:'Takt in min',dhw_gap:'Warmwasser bis Soll in K',fault:'Summenstörung'}
+function review(events,name){
+ const box=$('report');box.replaceChildren()
+ const close=node('button','Schließen'); close.onclick=()=>{$('journal').close()}
+ box.append(close,node('h2','14 Tage im Rückblick · '+name))
+ const forecasts=events.filter(r=>r[1]=='forecast'), confirmed=events.filter(r=>r[1]=='lease confirmed')
+ const stats=node('section','')
+ for(const [label,value] of [['Berechnungen',forecasts.length],['Prognose-Eingriffe',0],['LPC neu gesetzt',confirmed.filter(r=>r[2][0]=='acquire').length],['Datenabrufe fehlgeschlagen',events.filter(r=>r[1]=='unavailable').length]]){
+ const el=node('div',label);el.append(node('b',value));stats.append(el)}
+ box.append(stats,node('p','Die Prognose liest und protokolliert. Ein Wetterfenster ist keine Schaltanweisung. Nur separat bestätigte Bridge-Befehle zählen als Steuerung. Andere Automationen und der Regler selbst sind hier nicht erfasst. Eine Bestätigung belegt keinen Stromspareffekt.'))
+ const daySelect=node('select',''),filter=node('select',''),list=node('div','')
+ const day=t=>new Date(t*1000).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})
+ const days=[...new Set(events.map(r=>day(r[0])))]
+ for(const d of days)daySelect.add(new Option(d,d))
+ daySelect.setAttribute('aria-label','Tag')
+ filter.setAttribute('aria-label','Ereignisse')
+ for(const [k,v] of [['all','Alle Ereignisse'],['forecast','Nur Prognose'],['command','Nur LPC und Bestätigungen'],['issue','Nur Ausfälle und Hinweise']])filter.add(new Option(v,k))
+ const fields=node('section','');fields.append(daySelect,filter);box.append(fields,list)
+ function render(){
+ list.replaceChildren()
+ const entries=events.filter(r=>day(r[0])==daySelect.value), calculated=entries.filter(r=>r[1]=='forecast')
+ const full=calculated.filter(r=>r[2].missing?.length===0).length
+ const blocked=entries.filter(r=>r[1]=='LPC decision'&&r[2][0]===false).length
+ const actions=entries.filter(r=>r[1]=='lease confirmed')
+ list.append(node('h3',calculated.length+' Prognosen · '+full+' mit vollständigen Messwerten'),node('p',actions.filter(r=>r[2][0]=='acquire').length+' gesetzt · '+actions.filter(r=>r[2][0]=='renew').length+' verlängert · '+actions.filter(r=>r[2][0]=='release').length+' freigegeben · '+blocked+' abgelehnt'))
+ const bars=node('div','');bars.className='bars'
+ for(let h=0;h<24;h++){
+ const bucket=calculated.filter(r=>new Date(r[0]*1000).getHours()==h)
+ const bar=node('span',String(h).padStart(2,'0'));bar.title=h+' Uhr · '+bucket.length+' Berechnungen'
+ bar.style.borderTopColor=bucket.length?(bucket.some(r=>r[2].missing?.length===0)?'#007469':'#d99b37'):'#d9e3e5'
+ bars.append(bar)}
+ list.append(bars,node('p','Stunden in Ortszeit des Browsers · Grün = vollständige Messung vorhanden, Gelb = nur Teildaten, Grau = keine Berechnung.'))
+ let shown=0
+ for(const [ts,kind,data] of entries){
+ const type=kind=='forecast'?'forecast':['lease confirmed','LPC decision'].includes(kind)?'command':'issue'
+ if(filter.value!='all'&&type!=filter.value)continue
+ if(++shown>300){list.append(node('p','Die 300 jüngsten passenden Ereignisse werden angezeigt.'));break}
+ const item=node('details',''),stamp=new Date(ts*1000).toLocaleTimeString('de-DE')
+ let title='',body=''
+ if(kind=='forecast'){
+ title='Prognose · '+data.info
+ body='Kein Eingriff. Wetterfenster ab '+new Date(data.window).toLocaleString('de-DE')
+ if(data.legacy)body+=' · Älterer Eintrag ohne Einzelmesswerte'
+ else{
+ body+=' · '+data.temperature+' °C · '+data.cloud+' % Wolken · '+(data.price==null?'ohne Tarif':data.price+' €/kWh')+' · '+data.samples+' Stunden verglichen.'
+ const grid=node('section','')
+ for(const [key,label] of Object.entries(meterLabels)){const cell=node('div',label),v=data.readings?.[key];cell.append(node('b',typeof v=='boolean'?(v?'Ja':'Nein'):v??'—'));grid.append(cell)}
+ item.append(grid);body+=' WP zum Messzeitpunkt '+(data.watts==null?'unbekannt':data.watts+' W')+'. Strich = fehlend oder veraltet.'
+ }
+ }else if(kind=='lease confirmed'){
+ title='4108 bestätigt · '+({acquire:'gesetzt',renew:'verlängert',release:'freigegeben'}[data[0]]||data[0])+' · '+data[1]+' W'
+ body='Separater LPC-Steuerpfad. Bei Freigabe steht hier die vorherige Begrenzung.'
+ }else if(kind=='LPC decision'){
+ title='LPC-Anfrage · '+(data[0]?'angenommen':'abgelehnt')+' · '+(data[1]?data[2]+' W':'Freigabe')
+ body='Protokollentscheidung. Auch im Beobachtungsmodus möglich. Kein Nachweis einer Registeränderung.'
+ }else{
+ title=({'unavailable':'Prognose nicht verfügbar','Live forecast disabled':'Prognose ausgeschaltet','Stopped • verify release locally':'Instanz gestoppt'}[kind]||kind)
+ body='Keine bestätigte Steuerung aus diesem Eintrag ableitbar.'
+ }
+ item.prepend(node('summary',stamp+'　'+title),node('p',body));list.append(item)
+ }
+ if(!shown)list.append(node('p','Keine passenden Einträge.'))
+ }
+ filter.onchange=daySelect.onchange=render;render()
+ if(!$('journal').open)$('journal').showModal()
+}
+async function openReport(name){try{review(await post('journal',{name}),name)}catch(e){inform(e)}}
 function draw(row){
  let a=document.createElement('article'),s=row.status
  a.append(node('h2',row.name+'  ·  '+row.mode))
+ const historyButton=node('button','14 Tage · Prognose und tatsächliche Eingriffe');historyButton.onclick=()=>openReport(row.name);a.append(historyButton)
+ if(row.journal_fault)a.append(node('aside','Protokoll konnte nicht vollständig gespeichert werden. Speicher prüfen.'))
  if(!row.running||s.register_4108=='unconfirmed')a.append(node('aside','Inaktiv oder unbestätigt • 4108 lokal prüfen'))
  const grid=node('section','')
  for(const [name,value] of [['SHIP',row.connected?'Verbunden':'Getrennt'],['LPC',s.state],['Grenze',s.effective_cap_w==null?null:s.effective_cap_w+' W'],['Messwert',(s.measured_w??row.watts)==null?null:(s.measured_w??row.watts)+' W'],['Heartbeat',s.last_heartbeat?Math.max(0,Math.floor((Date.now()-Date.parse(s.last_heartbeat))/1000))+' s':null],['Vergleich',s.comparison],['Register 4108',s.register_4108],['HA-Abfrage',row.last&&row.source?new Date(row.last*1000).toLocaleTimeString():null]]){
