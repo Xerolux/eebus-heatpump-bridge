@@ -11,6 +11,29 @@ Die lokale Bridge verbindet die iDM-Leistungsmessung mit einem Energiemanagement
 
 Die aktuelle Version startet im Beobachtungsmodus mit einem Simulator. Sie erfasst periodisch einen konfigurierten Leistungswert und schreibt strukturierte Diagnosemeldungen nach stdout.
 
+## So sieht die Bridge in Home Assistant aus
+
+[Alle fünf Screenshots vergrößern](https://xerolux.github.io/eebus-heatpump-bridge/#bilder) · [Einrichtung](site/screenshots/setup.png) · [Handy](site/screenshots/mobile.png) · [Lesemodus](site/screenshots/local.png) · [14-Tage-Verlauf](site/screenshots/journal.png)
+
+Die App zeigt hier **Beispieldaten**. Die gemessenen 4.090 W liegen 890 W über der Testgrenze. Im Beobachtungsmodus sendet die Bridge keinen Steuerbefehl.
+
+[![EEBUS Bridge mit Leistungskurve, SHIP-Verbindung und simulierter Grenze von 3.200 W](site/screenshots/dashboard.png)](https://xerolux.github.io/eebus-heatpump-bridge/#bilder)
+
+<details>
+<summary>Einrichtung und Verlauf direkt auf GitHub ansehen</summary>
+
+### Anlage einrichten
+
+![Betriebsart Nur beobachten mit leeren Zugangsfeldern](site/screenshots/setup.png)
+
+### Signale und Eingriffe
+
+Dieses separate Beispiel zeigt Anfragen und bestätigte Änderungen. Eine angenommene Anfrage allein belegt keinen Eingriff.
+
+![Beispiel für bestätigte Begrenzungen, Verlängerungen und Freigaben](site/screenshots/journal.png)
+
+</details>
+
 ## Was zeigt die Übersicht?
 
 Oben stehen die elektrische Leistung, der Zeitpunkt und die Betriebsart. Im lokalen Lesemodus ist keine SHIP-Verbindung nötig. Erst mit zwei frischen Messungen erscheint die Leistungskurve. Sie zeigt bis zu zehn Minuten aus dem geöffneten Browser. Beim Neuladen beginnt sie von vorn. Eine Datenlücke ist kein Messwert von 0 W.

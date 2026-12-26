@@ -1,5 +1,9 @@
 # EEBUS Heat Pump Bridge · 0.0.8
 
+[Öffne die Bildergalerie mit Einrichtung, Handyansicht und Verlauf](https://xerolux.github.io/eebus-heatpump-bridge/#bilder). Alle Aufnahmen zeigen Beispieldaten.
+
+![EEBUS Bridge im Beobachtungsmodus mit Leistungskurve](https://xerolux.github.io/eebus-heatpump-bridge/screenshots/dashboard.png)
+
 ## Was zeigt die Übersicht?
 
 Oben stehen die elektrische Leistung, der Zeitpunkt und die Betriebsart. Im lokalen Lesemodus ist keine SHIP-Verbindung nötig. Erst mit zwei frischen Messungen erscheint die Leistungskurve. Sie zeigt bis zu zehn Minuten aus dem geöffneten Browser. Beim Neuladen beginnt sie von vorn. Eine Datenlücke ist kein Messwert von 0 W.

@@ -15,6 +15,17 @@ article p:last-child{margin-bottom:0}body{background:#f1f5f6;color:#172f42;font-
 nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
 nav article{padding:20px}nav b{display:block;color:#006c60;font-size:.86rem;margin-bottom:.6em}
 @media(max-width:600px){main{margin:1rem auto}header svg{top:68px;width:26%}header p{margin-top:1.5rem}header a{display:block;text-align:center;margin-right:0}nav{gap:0}}
+.shots{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:22px 16px}
+.shots figure{margin:0;grid-column:span 6}
+.shots figure:first-child{grid-column:span 9}
+.shots figure:nth-child(2){grid-column:span 3}
+.shots figure:last-child{grid-column:1/-1}
+.shots a,.shots img{display:block;width:100%;height:auto;border-radius:12px}
+.shots a{border:1px solid #d6e4e6;overflow:hidden}
+.shots a:hover,.shots a:focus-visible{outline:3px solid #007467;outline-offset:2px}
+.shots figcaption{font-size:.94rem;color:#395361;padding-top:10px}
+.shots b{display:block;color:#112f40;font-size:1.04rem}
+@media(max-width:680px){.shots{display:block}.shots figure{margin-top:24px}.shots figure:nth-child(2) a{max-width:320px;margin:auto}}
 </style></head>
 <body><main><header><small>XEROLUX · 0.0.8 · LABORVERSION</small>
 <svg class="art" viewBox="0 0 122 90" aria-hidden="true" fill="none" stroke="#9ce5d8" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
@@ -23,11 +34,20 @@ nav article{padding:20px}nav b{display:block;color:#006c60;font-size:.86rem;marg
 <path d="M59 30h18l19 19H78zM68 30l19 19m-18-9h17"/><rect x="57" y="58" width="38" height="23" rx="4" fill="#133b4c"/><circle cx="70" cy="69.5" r="7"/><path d="M70 63v7l5 3m-5-3-5 3m18-8h6m-6 4h6"/>
 </svg><h1>EEBUS Heat Pump Bridge</h1>
 <p>Sieh, wie viel Strom deine Wärmepumpe gerade aufnimmt, welche Grenze angefragt wurde und was am Regler bestätigt ist.</p>
+<a href="#bilder">App ansehen</a>
 <a href="https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.8">Linux-Pakete und Prüfsummen</a>
 <a href="https://github.com/Xerolux/eebus-heatpump-bridge/blob/main/docs/install.en.md" lang="en">English guide</a></header>
 <nav aria-label="Betriebsarten"><article><b>01 · LOKAL LESEN</b><h2>Messwerte sehen</h2>Öffne die App und wähle „Anlage einrichten“. Für die Leistungskurve brauchst du nur den Lesezugang und keinen EEBUS-Partner.</article>
 <article><b>02 · BEOBACHTEN</b><h2>Grenzen prüfen</h2>Vergleiche die Gerätekennungen und beobachte die Anfragen im Testnetz. Die simulierte Grenze ändert keine Sollwerte.</article>
 <article><b>03 · EXPERIMENT</b><h2>Eingriffe verstehen</h2>Nur mit separater Freigabe kann die Bridge begrenzen. Im 14-Tage-Verlauf siehst du, was angefragt und was bestätigt wurde.</article></nav>
+<article id="bilder"><h2>Die Bridge in Home Assistant</h2><p>Aufnahmen der App 0.0.8 mit Beispieldaten. Tippe auf ein Bild für die volle Auflösung.</p>
+<div class="shots">
+<figure><a href="screenshots/dashboard.png"><img width="1536" height="1650" src="screenshots/dashboard.png" alt="EEBUS Bridge · Übersicht vergrößern" loading="eager"></a><figcaption><b>Übersicht</b>Die Wärmepumpe bezieht 4.090 W. Das sind 890 W mehr als die Testgrenze von 3.200 W. Im Modus „LPC · Simulation“ bleibt die Anlage unverändert.</figcaption></figure>
+<figure><a href="screenshots/mobile.png"><img width="585" height="1941" src="screenshots/mobile.png" alt="EEBUS Bridge · Handy im Dunkelmodus vergrößern" loading="eager"></a><figcaption><b>Handy im Dunkelmodus</b>Dieselben Messwerte auf dem Smartphone. Unter „Signale und Eingriffe“ öffnest du den Verlauf.</figcaption></figure>
+<figure><a href="screenshots/setup.png"><img width="1410" height="1242" src="screenshots/setup.png" alt="EEBUS Bridge · Anlage einrichten vergrößern" loading="lazy"></a><figcaption><b>Anlage einrichten</b>Unter „Betriebsart“ wählst du den Zugang. „Nur beobachten“ vergleicht Messwerte und Anfragen, ohne Register 4108 zu ändern.</figcaption></figure>
+<figure><a href="screenshots/local.png"><img width="1470" height="1616" src="screenshots/local.png" alt="EEBUS Bridge · Lokal lesen vergrößern" loading="lazy"></a><figcaption><b>Lokal lesen</b>Für die Leistungskurve reicht der iDM-Lesezugang. Eine SHIP-Verbindung ist dafür nicht nötig.</figcaption></figure>
+<figure><a href="screenshots/journal.png"><img width="1380" height="1113" src="screenshots/journal.png" alt="EEBUS Bridge · 14 Tage im Rückblick vergrößern" loading="lazy"></a><figcaption><b>14 Tage im Rückblick</b>Ein separates Beispiel aus dem Testbetrieb. Eine angenommene LPC-Anfrage allein belegt keinen Eingriff. „4108 bestätigt“ zeigt eine zurückgemeldete Änderung. Verlängerungen stehen einzeln im Verlauf.</figcaption></figure>
+</div></article>
 <article><h2>Einrichtung in Home Assistant</h2><p>Unter „Kopplung“ findest du die Gerätekennungen, unter „Technik und Wartung“ das Protokoll und die Schlüsselverwaltung. <a href="https://github.com/Xerolux/eebus-heatpump-bridge/blob/main/addon/DOCS.md">Zur Anleitung für die App</a></p></article>
 <article><h2>Wärmeprognose in Home Assistant</h2><p>Ab 0.0.6 laufen keine neuen Prognosen in der Bridge. Alte Messungen im Rückblick exportieren. Die Beobachtung in iDM Heatpump ab 0.41.1 separat aktivieren.</p></article>
 <article><h2>Erste Messung ohne Wärmepumpe</h2>

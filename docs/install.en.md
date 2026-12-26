@@ -2,6 +2,12 @@
 
 [Experimental LPC for isolated simulations](lpc.md) · [Security](../SECURITY.md)
 
+## Home Assistant app preview
+
+[Open the five screenshots](https://xerolux.github.io/eebus-heatpump-bridge/#bilder) or view the [setup form](../site/screenshots/setup.png), [phone layout](../site/screenshots/mobile.png) and [event history](../site/screenshots/journal.png). All values are illustrative. In the local read-only example below, the app needs no SHIP peer and cannot set a power limit.
+
+![Local read-only mode showing the power curve in dark mode](../site/screenshots/local.png)
+
 ## Linux preview 0.0.8
 
 Download the [release archive and SHA256SUMS](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.8). Pick amd64 for x86-64 or arm64 for AArch64. Check the archive in its download directory before extracting. Substitute arm64 below as needed.
