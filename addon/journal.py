@@ -72,8 +72,7 @@ def sample(folder, watts, *, now=None):
             "lo=min(lo,excluded.lo), hi=max(hi,excluded.hi), total=total+excluded.total, n=n+1",
             (minute, watts, watts, watts),
         )
-        if minute % 3600 == 0:
-            db.execute("DELETE FROM samples WHERE minute < ?", (now - SAMPLE_WINDOW,))
+        db.execute("DELETE FROM samples WHERE minute < ?", (now - SAMPLE_WINDOW,))
 
 
 def samples(folder, since):

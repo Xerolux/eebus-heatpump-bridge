@@ -131,7 +131,8 @@ function exportJournal(events,name,csv){
  download('timestamp_utc,kind,payload\n'+rows.map(([t,k,d])=>[new Date(t*1000).toISOString(),k,JSON.stringify(d)].map(cell).join(',')).join('\n'),file+'.csv','text/csv')
 }
 let current=null
-function limitSteps(events,start){
+const startOf=t=>{const x=new Date(t*1000);x.setHours(0,0,0,0);return Math.floor(x.getTime()/1000)}
+function limitSteps(events,start,endDay){
  const changes=events.filter(r=>['lease confirmed','LPC state'].includes(r[1])).sort((a,b)=>a[0]-b[0])
  const value=(kind,d)=>kind=='lease confirmed'?(d[0]=='release'?null:d[1]):d[1]
  let cap=null
@@ -142,20 +143,20 @@ function limitSteps(events,start){
  const steps=[[start,cap]]
  for(const [ts,kind,d] of changes){
   if(ts<start)continue
-  if(ts>=start+86400)break
+  if(ts>=endDay)break
   const next=value(kind,d),nextCap=Number.isFinite(next)?next:null
   if(nextCap!==cap){cap=nextCap;steps.push([ts,cap])}}
  return steps
 }
 function dayChart(list,events,start){
- const steps=limitSteps(events,start),power=(store.get(current)||[]).filter(p=>p[0]>=start&&p[0]<start+86400&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Number.isFinite(p[2]))
+ const endDay=startOf(start+86400+3600),steps=limitSteps(events,start,endDay),power=(store.get(current)||[]).filter(p=>p[0]>=start&&p[0]<endDay&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Number.isFinite(p[2]))
  const capped=steps.some(s=>s[1]!=null)
  const top=Math.max(1,...power.map(p=>p[2]),...steps.map(s=>s[1]||0))*1.1
- const x=t=>(3+594*(t-start)/86400).toFixed(1),y=v=>(80-70*v/top).toFixed(1)
+ const x=t=>(3+594*(t-start)/(endDay-start)).toFixed(1),y=v=>(80-70*v/top).toFixed(1)
  const area=band(power,x,y)
  let line=''
  for(const [ts,cap] of steps)line+=(line?'L':'M')+x(ts)+','+(cap==null?90:y(cap))
- if(steps.length&&steps.at(-1)[0]<start+86400){const last=steps.at(-1)[1];line+='L'+x(start+86400)+','+(last==null?90:y(last))}
+ if(steps.length&&steps.at(-1)[0]<endDay){const last=steps.at(-1)[1];line+='L'+x(endDay)+','+(last==null?90:y(last))}
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
  svg.setAttribute('class','graph');svg.setAttribute('viewBox','0 0 600 90');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true')
  if(!capped)line=''
@@ -185,7 +186,6 @@ function review(events,name){
  box.append(stats,node('p','Nur zurückgemeldete Begrenzungen zählen als Eingriffe. Verlängerungen werden separat gezeigt. Eine angenommene Anfrage allein bestätigt keine Änderung am Regler.'))
  const daySelect=node('select',''),filter=node('select',''),list=node('div','')
  const day=t=>new Date(t*1000).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})
- const startOf=t=>{const x=new Date(t*1000);x.setHours(0,0,0,0);return Math.floor(x.getTime()/1000)}
  const days=new Map()
  for(const r of events)if(!days.has(day(r[0])))days.set(day(r[0]),startOf(r[0]))
  for(const [label,start] of [...days].sort((a,b)=>b[1]-a[1]))daySelect.add(new Option(label,String(start)))
@@ -202,7 +202,7 @@ function review(events,name){
  list.append(node('h3',filter.value=='forecast'?calculated.length+' Prognosen · '+full+' mit vollständigen Messwerten':'Tagesübersicht'),node('p',actions.filter(r=>r[2][0]=='acquire').length+' gesetzt · '+actions.filter(r=>r[2][0]=='renew').length+' verlängert · '+actions.filter(r=>r[2][0]=='release').length+' freigegeben · '+blocked+' abgelehnt'))
  const bars=node('div','');bars.className='bars'
  for(let h=0;h<24;h++){
- const bucket=entries.filter(r=>filter.value=='forecast'?r[1]=='forecast':r[1]=='lease confirmed'||r[1]=='LPC decision').filter(r=>Math.floor((r[0]-start)/3600)==h)
+ const bucket=entries.filter(r=>filter.value=='forecast'?r[1]=='forecast':r[1]=='lease confirmed'||r[1]=='LPC decision').filter(r=>new Date(r[0]*1000).getHours()==h)
  const bar=node('span',String(h).padStart(2,'0'));bar.title=h+' Uhr · '+bucket.length+' Ereignisse'
  bar.style.borderTopColor=bucket.length?(bucket.some(r=>r[1]=='lease confirmed'||r[2].missing?.length===0)?'#007469':'#d99b37'):'#d9e3e5'
  bars.append(bar)}
@@ -291,12 +291,13 @@ function plot(el,row){
  const span=(ranges.get(row.name)||3600)*1000,end=Math.floor(Date.now()/1000)*1000,start=end-span
  const s=(store.get(row.name)||[]).filter(p=>p[0]*1000>=start&&p[0]*1000<=end)
  if(s.length<2)return livePlot(el,row)
- const box=add(el,'div','','box');add(box,'h2','Stromaufnahme')
+ const box=add(el,'div','','box');box.id='chart'+row.name;add(box,'h2','Stromaufnahme')
  add(box,'small',span==3600000?'Letzte Stunde aus dem Journal':'Letzte 24 Stunden aus dem Journal')
  historyPlot(box,s,start,end)
+ const older=(store.get(row.name)||[]).some(p=>p[0]*1000<end-3600000)
  const rowButtons=add(box,'div','','actions')
  for(const [label,seconds] of [['1 Stunde',3600],['24 Stunden',86400]]){
-  const b=add(rowButtons,'button',label,'soft');b.type='button';b.disabled=(ranges.get(row.name)||3600)==seconds
+  const b=add(rowButtons,'button',label,'soft');b.type='button';b.disabled=(ranges.get(row.name)||3600)==seconds||(seconds==86400&&!older)
   b.onclick=()=>{if(seconds==3600)ranges.delete(row.name);else ranges.set(row.name,seconds);update().catch(()=>{})}}
 }
 function livePlot(el,row){
@@ -394,7 +395,7 @@ async function update(){
  const r=await fetch('./state',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('Status nicht erreichbar')
  const rows=await r.json()
  await Promise.all(rows.map(row=>row.source?loadHistory(row.name):Promise.resolve()))
- const focus=document.activeElement, id=$('cards').contains(focus)?focus?.closest('details')?.id:null,tag=focus?.tagName
+ const focus=document.activeElement, id=$('cards').contains(focus)?focus?.closest('details,.box')?.id:null,tag=focus?.tagName
  const items=rows.map(draw)
  if(!rows.length){
  const welcome=node('div','');welcome.className='hero'
@@ -402,7 +403,9 @@ async function update(){
  items.push(welcome)
  if(!$('cards').children.length)$('wizard').open=true
  }
+ const kept=new Map([...$('cards').querySelectorAll('aside.alert')].map(n=>[n.textContent,n]))
  $('cards').replaceChildren(...items)
+ for(const bar of $('cards').querySelectorAll('aside.alert')){const old=kept.get(bar.textContent);if(old)bar.replaceWith(old)}
  if(id&&$(id)){const next=[...$(id).querySelectorAll(tag)].find(el=>el.textContent===focus.textContent);next?.focus({preventScroll:true})}
  if($('notice').dataset.offline){$('notice').textContent='';delete $('notice').dataset.offline}
  $('peers').replaceChildren(...rows.flatMap(row=>row.peers.map(s=>new Option(s,s))))

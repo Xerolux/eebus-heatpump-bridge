@@ -16,6 +16,13 @@ type State struct {
 	ElectricalPower Watts
 }
 
+// MaxObservationAge bounds a usable power reading. MaxObservationSkew tolerates
+// a Home Assistant clock that runs a few seconds ahead.
+const (
+	MaxObservationAge  = time.Minute
+	MaxObservationSkew = 5 * time.Second
+)
+
 type Observer interface {
 	Capabilities(context.Context) (Capabilities, error)
 	ReadState(context.Context) (State, error)

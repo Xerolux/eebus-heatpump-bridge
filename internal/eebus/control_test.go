@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -118,6 +119,8 @@ func TestNoStaleRenewal(t *testing.T) {
 func TestReleaseWhileFaulted(t *testing.T) {
 	now := time.Now()
 	s, w, m := liveFixture(now)
+	logs := new(logBuffer)
+	s.log = slog.New(slog.NewJSONHandler(logs, nil))
 	s.lastBeat = now
 	if !s.request(now, uc.LoadLimit{Value: 3200, IsActive: true}) {
 		t.Fatal(w.ops)
@@ -143,6 +146,9 @@ func TestReleaseWhileFaulted(t *testing.T) {
 	w.fail = false
 	if !s.request(later, uc.LoadLimit{}) || s.fault || s.owned || len(w.ops) != 4 || w.ops[3] != "release" {
 		t.Fatal("confirmed release did not clear the fault", w.ops)
+	}
+	if strings.Count(logs.text(), "fault cleared by confirmed release") != 1 {
+		t.Fatal("missing release log", logs.text())
 	}
 	if s.status(later).Physical != "idle" {
 		t.Fatal(s.status(later))

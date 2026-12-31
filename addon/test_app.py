@@ -3,6 +3,7 @@
 import json
 import os
 import secrets
+import sqlite3
 import ssl
 import tempfile
 import time
@@ -236,6 +237,14 @@ class Gates(unittest.TestCase):
             status, body = self.request("/history", {"name": "edge", "since": base - 86400}, app.TOKEN)
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body), {"samples": [[base - 86400, 1000, 1000]]})
+
+    def test_history_errors(self):
+        folder = app.ROOT / "err"
+        folder.mkdir()
+        now = int(time.time())
+        self.assertEqual(self.request("/history", {"name": "err", "since": 1.5}, app.TOKEN)[0], 400)
+        with patch.object(journal, "samples", side_effect=sqlite3.Error("locked")):
+            self.assertEqual(self.request("/history", {"name": "err", "since": now - 60}, app.TOKEN)[0], 503)
 
 
 class Types(unittest.TestCase):

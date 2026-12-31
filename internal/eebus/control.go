@@ -1,8 +1,10 @@
 package eebus
 
 import (
-	uc "github.com/enbility/eebus-go/usecases/api"
 	"time"
+
+	"github.com/Xerolux/eebus-heatpump-bridge/internal/plant"
+	uc "github.com/enbility/eebus-go/usecases/api"
 )
 
 func (s *lpcServer) fresh(now time.Time) bool {
@@ -13,7 +15,7 @@ func (s *lpcServer) fresh(now time.Time) bool {
 		age = 0
 	}
 	return sample.ElectricalPower >= 0 && !sample.ObservedAt.IsZero() &&
-		!sample.ObservedAt.After(now.Add(5*time.Second)) && age <= time.Minute
+		!sample.ObservedAt.After(now.Add(plant.MaxObservationSkew)) && age <= plant.MaxObservationAge
 }
 
 // Serialize HA transactions with the SPINE decision. Commit the candidate

@@ -147,7 +147,7 @@ func (o *Observer) ReadState(ctx context.Context) (plant.State, error) {
 			ObservedAt time.Time    `json:"observed_at"`
 		}
 		if err := json.NewDecoder(io.LimitReader(resp.Body, 16*1024)).Decode(&data); err != nil ||
-			data.Power == nil || *data.Power < 0 || data.ObservedAt.IsZero() || time.Since(data.ObservedAt) > time.Minute || time.Until(data.ObservedAt) > 5*time.Second {
+			data.Power == nil || *data.Power < 0 || data.ObservedAt.IsZero() || time.Since(data.ObservedAt) > plant.MaxObservationAge || time.Until(data.ObservedAt) > plant.MaxObservationSkew {
 			return plant.State{}, errors.New("invalid IDM observation")
 		}
 		return plant.State{ElectricalPower: *data.Power, ObservedAt: data.ObservedAt.UTC()}, nil

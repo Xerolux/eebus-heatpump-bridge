@@ -94,7 +94,7 @@ In `addon/journal.py`:
 - Table `samples`: `minute INTEGER PRIMARY KEY, lo INTEGER, hi INTEGER, total INTEGER, n INTEGER`. `minute` is the UTC epoch minute.
 - `sample(folder, watts, now)` upserts the current minute: `lo = min`, `hi = max`, `total += watts`, `n += 1`. A non-integer or negative reading raises `ValueError` and is not stored.
 - Retention is 24 hours. Rows older than 24 h are deleted in `sample()` at most once per hour per call site and in `prune()`. Maximum size is 1 440 rows per plant.
-- `samples(folder, since)` returns `[minute, lo, hi]` for minutes at or after `since`, oldest first. Minutes without a reading are absent and are never reported as 0 W.
+- `samples(folder, since)` returns `[minute, lo, hi]` for the minute containing `since` and every later minute, oldest first. Minutes without a reading are absent and are never reported as 0 W.
 
 In `app.py`, the worker calls `sample()` for every `plant observation` line. A failure sets `journal_fault` through the existing `record()` path and does not stop the worker.
 
