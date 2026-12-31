@@ -7,7 +7,13 @@ import (
 
 func (s *lpcServer) fresh(now time.Time) bool {
 	sample := s.shadow.Latest()
-	return sample.ElectricalPower >= 0 && !sample.ObservedAt.IsZero() && !sample.ObservedAt.After(now) && now.Sub(sample.ObservedAt) <= time.Minute
+	// Match the observer: a Home Assistant clock a few seconds ahead is not a stale sample.
+	age := now.Sub(sample.ObservedAt)
+	if age < 0 {
+		age = 0
+	}
+	return sample.ElectricalPower >= 0 && !sample.ObservedAt.IsZero() &&
+		!sample.ObservedAt.After(now.Add(5*time.Second)) && age <= time.Minute
 }
 
 // Serialize HA transactions with the SPINE decision. Commit the candidate
