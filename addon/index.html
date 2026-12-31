@@ -44,7 +44,7 @@ form{margin-top:15px}form>fieldset{border-top:1px solid var(--line);padding-top:
 [hidden]{display:none!important}
 code,pre,button,b,summary{overflow-wrap:anywhere}pre{white-space:pre-wrap;background:var(--bg);border-radius:11px;padding:12px;font-size:12px;max-height:300px;overflow:auto}
 aside{padding:12px;border-radius:12px}aside:empty{display:none}output{display:block;margin:10px 0;font-weight:600}
-#notice{position:sticky;top:6px;z-index:1;margin-bottom:10px}#modeHelp{background:var(--tint);color:var(--sea)}
+#notice,article>.alert{position:sticky;top:6px;z-index:1;margin-bottom:10px}article>.alert{margin:0 0 10px;font-weight:650}#modeHelp{background:var(--tint);color:var(--sea)}
 dialog{width:min(920px,96vw);max-height:92vh;border:none;border-radius:20px;padding:24px;color:inherit;background:var(--paper)}
 dialog::backdrop{background:#102e3d99}dialog>div>button:first-child{float:right}dialog section{grid-template-columns:repeat(auto-fit,minmax(138px,1fr));margin:12px 0}
 dialog section div{font-size:13px;border-radius:12px;padding:12px;background:var(--bg)}dialog b{display:block;font-size:19px}
@@ -321,6 +321,11 @@ function draw(row){
  const fresh=row.running&&row.source&&Number.isFinite(row.watts)&&row.last>0
  const confirmed=control&&row.running&&s.register_4108==='lease_confirmed'&&Number.isFinite(s.effective_cap_w)
  const unsafe=control&&(!row.running||!['idle','lease_confirmed'].includes(s.register_4108)||s.register_4108==='lease_confirmed'&&!confirmed)
+ const alerts=[]
+ if(active&&row.source&&row.running&&!fresh&&row.last)alerts.push('Messung fehlt · seit '+when(row.last))
+ if(lpc&&row.running&&(!s.last_heartbeat||!(Date.now()-Date.parse(s.last_heartbeat)<60000)))alerts.push(s.last_heartbeat?'Heartbeat fehlt · seit '+when(Date.parse(s.last_heartbeat)/1000):'Heartbeat fehlt')
+ if(unsafe)alerts.unshift('Register 4108 unklar · am Regler prüfen')
+ if(alerts.length){const bar=add(a,'aside','', 'alert');bar.setAttribute('role','status');add(bar,'b',alerts[0])}
  const top=add(a,'div','','top')
  add(top,'b',row.name)
  const message=!active?'Gestoppt':!row.running?'Prozess inaktiv':unsafe?'Status unklar':!row.source?'Suche läuft':!fresh?'Messwert fehlt':lpc&&!row.connected?'Partner getrennt':'Daten aktuell'
