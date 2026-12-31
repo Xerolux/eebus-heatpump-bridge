@@ -509,7 +509,6 @@ class Handler(BaseHTTPRequestHandler):
                     folder = directory(text(data, "name"))
                     if folder in RUN or (folder / "config.json").exists():
                         raise ValueError
-                    folder.mkdir(exist_ok=True)
                     (folder / "ship.pem").unlink(missing_ok=True)
                     event(folder, "SHIP identity removed")
                 else:

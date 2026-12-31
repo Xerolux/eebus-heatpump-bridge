@@ -179,7 +179,9 @@ class Gates(unittest.TestCase):
             self.assertEqual(self.request(path, {"name": "lab"})[0], 403, path)
             self.assertEqual(self.request(path, {"name": "lab"}, "x" * 43)[0], 403, path)
             self.assertEqual(self.request(path, {"name": "lab"}, app.TOKEN, ingress=False)[0], 403, path)
-        self.assertEqual(self.request("/reset", {"name": "lab"}, app.TOKEN)[0], 200)
+        (app.ROOT / "gone").mkdir()
+        self.assertEqual(self.request("/reset", {"name": "gone"}, app.TOKEN)[0], 200)
+        self.assertEqual(self.request("/reset", {"name": "lab"}, app.TOKEN)[0], 400)  # no such plant: the event write fails, nothing is created
 
     def test_field_types(self):
         status, _ = self.request("/journal", ["lab"], app.TOKEN)
