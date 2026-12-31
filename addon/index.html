@@ -122,7 +122,43 @@ async function action(op,name){
  try{await post(op,{name});$('notice').textContent=op=='rotate'?'Leseschlüssel erneuert.':'Lokalen Status und Freigabe am Regler prüfen.';await update()}catch(e){inform(e)}
 }
 const meterLabels={pv:'PV in W',export:'Netzeinspeisung in W',soc:'Ladestand in %',heater:'Heizstab in W',thor:'AC THOR in W',battery:'Batterieentladung in W',runtime:'Takt in min',dhw_gap:'Warmwasser bis Soll in K',fault:'Summenstörung'}
+let current=null
+function limitSteps(events,start){
+ const changes=events.filter(r=>['lease confirmed','LPC state'].includes(r[1])).sort((a,b)=>a[0]-b[0])
+ const value=(kind,d)=>kind=='lease confirmed'?(d[0]=='release'?null:d[1]):d[1]
+ let cap=null
+ for(const [ts,kind,d] of changes){
+  if(ts>=start)break
+  const next=value(kind,d)
+  cap=Number.isFinite(next)?next:null}
+ const steps=[[start,cap]]
+ for(const [ts,kind,d] of changes){
+  if(ts<start)continue
+  if(ts>=start+86400)break
+  const next=value(kind,d),nextCap=Number.isFinite(next)?next:null
+  if(nextCap!==cap){cap=nextCap;steps.push([ts,cap])}}
+ return steps
+}
+function dayChart(list,events,start){
+ const steps=limitSteps(events,start),power=(store.get(current)||[]).filter(p=>p[0]>=start&&p[0]<start+86400&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Number.isFinite(p[2]))
+ const top=Math.max(1,...power.map(p=>p[2]),...steps.map(s=>s[1]||0))*1.1
+ const x=t=>(3+594*(t-start)/86400).toFixed(1),y=v=>(80-70*v/top).toFixed(1)
+ const area=band(power,x,y)
+ let line=''
+ for(const [ts,cap] of steps)line+=(line?'L':'M')+x(ts)+','+(cap==null?90:y(cap))
+ if(steps.length&&steps.at(-1)[0]<start+86400){const last=steps.at(-1)[1];line+='L'+x(start+86400)+','+(last==null?90:y(last))}
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ svg.setAttribute('class','graph');svg.setAttribute('viewBox','0 0 600 90');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true')
+ svg.innerHTML='<path d="M0 10H600M0 45H600M0 80H600" stroke="var(--line)" stroke-dasharray="4 5"/><path d="'+area+'" fill="#19a695" fill-opacity=".28"/><path d="'+line+'" stroke="#d99b37" stroke-width="2" fill="none"/>'
+ list.append(svg)
+ const capped=steps.some(s=>s[1]!=null)
+ const capAt=t=>{let c=null;for(const [ts,v] of steps){if(ts>t)break;c=v}return c}
+ let above=0,within=0
+ for(const p of power){const c=capAt(p[0]);if(c==null)continue;if(p[2]>c)above++;else within++}
+ list.append(node('p',!capped?'Keine Grenze an diesem Tag.':!power.length?'Gelb: Grenze laut Journal. Für diesen Tag liegen keine Leistungsminuten vor.':above+' Minuten über der Grenze · '+within+' im Rahmen · gelbe Linie: Grenze'))
+}
 function review(events,name){
+ current=name
  const box=$('report');box.replaceChildren()
  const close=node('button','Schließen'); close.onclick=()=>{$('journal').close()}
  box.append(close,node('h2','14 Tage im Rückblick · '+name))
@@ -144,26 +180,29 @@ function review(events,name){
  box.append(stats,node('p','Nur zurückgemeldete Begrenzungen zählen als Eingriffe. Verlängerungen werden separat gezeigt. Eine angenommene Anfrage allein bestätigt keine Änderung am Regler.'))
  const daySelect=node('select',''),filter=node('select',''),list=node('div','')
  const day=t=>new Date(t*1000).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})
- const days=[...new Set(events.map(r=>day(r[0])))]
- for(const d of days)daySelect.add(new Option(d,d))
+ const startOf=t=>{const x=new Date(t*1000);x.setHours(0,0,0,0);return Math.floor(x.getTime()/1000)}
+ const days=new Map()
+ for(const r of events)if(!days.has(day(r[0])))days.set(day(r[0]),startOf(r[0]))
+ for(const [label,start] of [...days].sort((a,b)=>b[1]-a[1]))daySelect.add(new Option(label,String(start)))
  daySelect.setAttribute('aria-label','Tag')
  filter.setAttribute('aria-label','Ereignisse')
  for(const [k,v] of [['all','Alle Ereignisse'],['command','LPC und Bestätigungen'],['issue','Ausfälle und Hinweise'],['forecast','Frühere Prognosen']])if(k!='forecast'||history.length)filter.add(new Option(v,k))
  const fields=node('section','');fields.append(daySelect,filter);box.append(fields,list)
  function render(){
  list.replaceChildren()
- const entries=events.filter(r=>day(r[0])==daySelect.value), calculated=entries.filter(r=>r[1]=='forecast')
+ const start=Number(daySelect.value),entries=events.filter(r=>startOf(r[0])==start),calculated=entries.filter(r=>r[1]=='forecast')
  const full=calculated.filter(r=>r[1]=='lease confirmed'||r[2].missing?.length===0).length
  const blocked=entries.filter(r=>r[1]=='LPC decision'&&r[2][0]===false).length
  const actions=entries.filter(r=>r[1]=='lease confirmed')
  list.append(node('h3',filter.value=='forecast'?calculated.length+' Prognosen · '+full+' mit vollständigen Messwerten':'Tagesübersicht'),node('p',actions.filter(r=>r[2][0]=='acquire').length+' gesetzt · '+actions.filter(r=>r[2][0]=='renew').length+' verlängert · '+actions.filter(r=>r[2][0]=='release').length+' freigegeben · '+blocked+' abgelehnt'))
  const bars=node('div','');bars.className='bars'
  for(let h=0;h<24;h++){
- const bucket=entries.filter(r=>filter.value=='forecast'?r[1]=='forecast':r[1]=='lease confirmed'||r[1]=='LPC decision').filter(r=>new Date(r[0]*1000).getHours()==h)
+ const bucket=entries.filter(r=>filter.value=='forecast'?r[1]=='forecast':r[1]=='lease confirmed'||r[1]=='LPC decision').filter(r=>Math.floor((r[0]-start)/3600)==h)
  const bar=node('span',String(h).padStart(2,'0'));bar.title=h+' Uhr · '+bucket.length+' Ereignisse'
  bar.style.borderTopColor=bucket.length?(bucket.some(r=>r[1]=='lease confirmed'||r[2].missing?.length===0)?'#007469':'#d99b37'):'#d9e3e5'
  bars.append(bar)}
  list.append(bars,node('p','Ortszeit des Browsers · Grün für Bestätigungen, Gelb für Anfragen ohne Bestätigung, Grau ohne LPC-Ereignis. Im Wetterarchiv bedeutet Grün vollständig und Gelb lückenhaft.'))
+ if(filter.value=='command')dayChart(list,events,start)
  let shown=0
  for(const [ts,kind,data] of entries){
  const type=kind=='forecast'?'forecast':['lease confirmed','LPC decision'].includes(kind)?'command':'issue'
