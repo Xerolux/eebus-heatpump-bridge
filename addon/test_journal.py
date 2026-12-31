@@ -1,8 +1,10 @@
 """Accelerated two-week retention and command attribution."""
 
+import sqlite3
 import tempfile
 import time
 import unittest
+from contextlib import closing
 from pathlib import Path
 import journal
 
@@ -25,3 +27,33 @@ class Journal(unittest.TestCase):
             self.assertEqual(rows[0][1], "unavailable")
             self.assertEqual(len(rows), 18)
             self.assertEqual(journal.read(root, now=now + journal.WINDOW + 1), [])
+
+    def test_samples(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            now = 1_800_000_000
+            for offset, watts in ((0, 1000), (5, 3000), (65, 2000)):
+                journal.sample(root, watts, now=now + offset)
+            self.assertEqual(journal.samples(root, now), [[now, 1000, 3000], [now + 60, 2000, 2000]])
+            self.assertEqual(journal.samples(root, now + 60), [[now + 60, 2000, 2000]])
+            self.assertEqual(journal.samples(root, now + 120), [])
+            with closing(sqlite3.connect(root / "journal.db")) as db:
+                self.assertEqual(db.execute("SELECT total,n FROM samples WHERE minute=?", (now,)).fetchone(), (4000, 2))
+            for bad in (-1, 1500.5, "1500", True, None):
+                with self.assertRaises(ValueError):
+                    journal.sample(root, bad, now=now)
+            journal.sample(root, 1500, now=now + journal.SAMPLE_WINDOW + 3600)
+            self.assertEqual(journal.samples(root, now - 1), [[now + journal.SAMPLE_WINDOW + 3600, 1500, 1500]])
+            journal.prune(root)
+            self.assertEqual(journal.samples(root, now - 1), [[now + journal.SAMPLE_WINDOW + 3600, 1500, 1500]])
+            base = now + journal.SAMPLE_WINDOW + 7200 + 30
+            for i in range(1445):
+                journal.sample(root, 1000 + i % 7, now=base + i * 60)
+            self.assertEqual(len(journal.samples(root, 0)), 1440)
+
+    def test_prune_without_samples(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            journal.write(root, "unavailable", {}, now=1_800_000_000)
+            journal.prune(root)
+            self.assertEqual(journal.samples(root, 0), [])

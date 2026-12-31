@@ -193,20 +193,23 @@ func (s *committedServer) write(cmd model.CmdType) error {
 			return err
 		}
 	}
-	if _, err := s.negotiation.AcceptTable(s.now()); err != nil {
+	if plan != nil {
+		if planErr := s.series.UpdateData(model.FunctionTypeTimeSeriesListData, plan, nil, nil); planErr != nil {
+			return errors.New(planErr.String())
+		}
+	}
+	if _, err := s.negotiation.AcceptTable(now); err != nil {
 		return err
 	}
+	// An unsolicited table is accepted once; the next cycle reopens the window.
+	s.negotiation.CloseUnsolicited()
 	s.table = table
-	s.publishDescription(s.now(), true)
+	s.publishDescription(now, true)
 	_ = s.UpdateData(model.FunctionTypeIncentiveTableData, &model.IncentiveTableDataType{
 		IncentiveTable: []model.IncentiveTableType{table},
 	}, nil, nil)
 	if plan != nil {
-		planErr := s.series.UpdateData(model.FunctionTypeTimeSeriesListData, plan, nil, nil)
-		_ = s.negotiation.FinishPlan(s.now(), planErr == nil)
-		if planErr != nil {
-			return errors.New(planErr.String())
-		}
+		_ = s.negotiation.FinishPlan(s.now(), true)
 		slots := powerSlots(plan.TimeSeriesData[0].TimeSeriesSlot)
 		if simulation, ok := s.observer.(interface{ SetSimulationSchedule([]plant.PowerSlot) }); ok {
 			simulation.SetSimulationSchedule(slots)

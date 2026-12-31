@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import secrets
 import tempfile
 import unittest
@@ -46,6 +47,8 @@ class Live(unittest.TestCase):
         self.assertEqual(json.loads((folder / "features.json").read_text()), dict(forecast=False, rotation=True))
 
     def test_scope_and_expiry(self):
+        if os.name == "nt":
+            self.skipTest("requires POSIX private file permissions")
         key = secrets.token_urlsafe(32)
         with self.assertRaises(ValueError):
             live.call(self.cfg, "limit", key, control=True)

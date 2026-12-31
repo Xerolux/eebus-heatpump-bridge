@@ -148,7 +148,87 @@ func TestCommittedServerNegotiatesAndPreservesPlanOnUnsolicitedUpdate(t *testing
 	if recordedPlans != 1 {
 		t.Fatalf("recorded %d plans, want 1", recordedPlans)
 	}
+	if s.negotiation.Status(now).TableWritable {
+		t.Fatal("unsolicited write window stayed open after an accepted table")
+	}
 	if sender.acknowledgements != 3 {
 		t.Fatalf("got %d successful write acknowledgements, want 3", sender.acknowledgements)
+	}
+}
+
+type failingSeries struct{ spineapi.FeatureLocalInterface }
+
+func (failingSeries) UpdateData(model.FunctionType, any, *model.FilterType, *model.FilterType) *model.ErrorType {
+	return model.NewErrorType(model.ErrorNumberTypeCommandRejected, "plan unavailable")
+}
+
+func TestCommittedServerKeepsStateWhenPlanPublicationFails(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	device := spine.NewDeviceLocal("Test", "Bridge", "1", "test", "d:_n:Test_Bridge-2", model.DeviceTypeTypeGeneric, model.NetworkManagementFeatureSetTypeSmart)
+	entity := spine.NewEntityLocal(device, model.EntityTypeTypeHeatPumpAppliance, []model.AddressEntityType{1}, time.Second)
+	s, err := addCommittedServer(entity, "test-ski", itpcm.Options{RequestTimeout: time.Minute, UnsolicitedDelay: time.Second},
+		fixedObservation{plant.State{ObservedAt: now, ElectricalPower: 1500}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.now = func() time.Time { return now }
+	write := func(cmd model.CmdType) *model.ErrorType {
+		return s.HandleMessage(&spineapi.Message{
+			Cmd: cmd, CmdClassifier: model.CmdClassifierTypeWrite,
+			DeviceRemote: testPeer{ski: "test-ski", sender: &testSender{}}, FeatureRemote: testCEMFeature{},
+			RequestHeader: &model.HeaderType{AckRequest: util.Ptr(true)},
+		})
+	}
+	if err := s.negotiation.Request(now); err != nil {
+		t.Fatal(err)
+	}
+	if err := write(validDescription()); err != nil {
+		t.Fatal(err)
+	}
+	working := s.series
+	s.series = failingSeries{working}
+	if err := write(validTable()); err == nil {
+		t.Fatal("a write with an unpublished plan was acknowledged")
+	}
+	if len(s.table.IncentiveSlot) != 0 || s.negotiation.Status(now).Phase != itpcm.AwaitingTable {
+		t.Fatal("table was committed although its plan was not published")
+	}
+	s.series = working
+	if err := write(validTable()); err != nil {
+		t.Fatalf("retry after a publication failure was rejected: %v", err)
+	}
+	if len(s.table.IncentiveSlot) != 1 || s.negotiation.Status(now).TableWritable {
+		t.Fatal("retry did not commit the table or left the window open")
+	}
+}
+
+func validDescription() model.CmdType {
+	return model.CmdType{
+		Function: util.Ptr(model.FunctionTypeIncentiveTableDescriptionData),
+		Filter:   []model.FilterType{*model.NewFilterTypePartial()},
+		IncentiveTableDescriptionData: &model.IncentiveTableDescriptionDataType{IncentiveTableDescription: []model.IncentiveTableDescriptionType{{
+			TariffDescription: &model.TariffDescriptionDataType{TariffId: util.Ptr(model.TariffIdType(1))},
+			Tier: []model.IncentiveTableDescriptionTierType{{
+				TierDescription:      &model.TierDescriptionDataType{TierId: util.Ptr(model.TierIdType(1)), TierType: util.Ptr(model.TierTypeType("dynamicCost"))},
+				BoundaryDescription:  []model.TierBoundaryDescriptionDataType{{BoundaryId: util.Ptr(model.TierBoundaryIdType(1)), BoundaryType: util.Ptr(model.TierBoundaryTypeType("powerBoundary")), BoundaryUnit: util.Ptr(model.UnitOfMeasurementTypeW)}},
+				IncentiveDescription: []model.IncentiveDescriptionDataType{{IncentiveId: util.Ptr(model.IncentiveIdType(1)), IncentiveType: util.Ptr(model.IncentiveTypeType("absoluteCost")), Currency: util.Ptr(model.CurrencyType("EUR")), Unit: util.Ptr(model.UnitOfMeasurementTypeWh)}},
+			}},
+		}}},
+	}
+}
+
+func validTable() model.CmdType {
+	slot := sampleSlot(1, -3)
+	slot.Tier[0].Boundary = []model.TierBoundaryDataType{{
+		BoundaryId:         util.Ptr(model.TierBoundaryIdType(1)),
+		LowerBoundaryValue: &model.ScaledNumberType{Number: util.Ptr(model.NumberType(0)), Scale: util.Ptr(model.ScaleType(0))},
+	}}
+	return model.CmdType{
+		Function: util.Ptr(model.FunctionTypeIncentiveTableData),
+		Filter:   []model.FilterType{*model.NewFilterTypePartial()},
+		IncentiveTableData: &model.IncentiveTableDataType{IncentiveTable: []model.IncentiveTableType{{
+			Tariff:        &model.TariffDataType{TariffId: util.Ptr(model.TariffIdType(1))},
+			IncentiveSlot: []model.IncentiveTableIncentiveSlotType{slot},
+		}}},
 	}
 }

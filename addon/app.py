@@ -5,6 +5,7 @@ import live
 import journal
 import sqlite3
 import http.client
+import hmac
 import ssl
 import os
 import re
@@ -21,6 +22,7 @@ from planner import plan
 BINARY = "/bridge"
 ROOT = Path("/data/plants")
 TOKEN = secrets.token_urlsafe(32)
+INGRESS = "172.30.32.2"
 LOCK = threading.RLock()
 RUN = {}
 UI = Path(__file__).with_name("index.html")
@@ -114,6 +116,27 @@ def rotate(folder):
     (folder / "next.key").unlink()
 
 
+_MISSING = object()
+
+
+def text(data, key, default=_MISSING):
+    value = data.get(key, _MISSING)
+    if value is _MISSING:
+        if default is _MISSING:
+            raise ValueError
+        return default
+    if not isinstance(value, str):
+        raise ValueError
+    return value
+
+
+def number(data, key, digits=5):
+    value = data.get(key)
+    if isinstance(value, bool) or not isinstance(value, (int, str)) or not re.fullmatch(r"[0-9]{1,%d}" % digits, str(value)):
+        raise ValueError
+    return int(value)
+
+
 def directory(name):
     if not re.fullmatch(r"[a-z][a-z0-9_-]{0,23}", name):
         raise ValueError
@@ -121,15 +144,15 @@ def directory(name):
 
 
 def preflight(folder, data):
-    ca = data.get("ca", "").strip()
+    ca = text(data, "ca", "").strip()
     ctx = ssl.create_default_context(cadata=ca or None)
     if data.get("mtls"):
         ctx.load_cert_chain(folder / "identity.pem")
 
     def check(endpoint, header, key):
-        conn = live.connection(data["origin"], ctx)
+        conn = live.connection(text(data, "origin"), ctx)
         try:
-            conn.request("GET", f"/api/idm_heatpump/bridge/v1/{data['entry']}/{endpoint}", headers={header: key})
+            conn.request("GET", f"/api/idm_heatpump/bridge/v1/{text(data, 'entry')}/{endpoint}", headers={header: key})
             response = conn.getresponse()
             if response.status != 200:
                 raise ValueError
@@ -140,13 +163,13 @@ def preflight(folder, data):
         finally:
             conn.close()
 
-    reading = check("power", "X-IDM-Bridge-Key", data["read"]).get("electrical_power_w")
+    reading = check("power", "X-IDM-Bridge-Key", text(data, "read")).get("electrical_power_w")
     if type(reading) is not int or reading < 0:
         raise ValueError
     if data["mode"] == "lpc_control":
-        challenge = check("limit", "X-IDM-Control-Key", data["control"])
-        high = int(data["max"])
-        low = int(data["min"]) or high
+        challenge = check("limit", "X-IDM-Control-Key", text(data, "control"))
+        high = number(data, "max")
+        low = number(data, "min") or high
         if (
             challenge.get("limit_w") != high
             or challenge.get("min_limit_w", high) != low
@@ -158,8 +181,8 @@ def preflight(folder, data):
 
 
 def configure(data):
-    folder = directory(data["name"])
-    port = int(data["port"])
+    folder = directory(text(data, "name"))
+    port = number(data, "port")
     if not 1024 <= port <= 65535 or port == 8099:
         raise ValueError
     for other in ROOT.glob("*/config.json"):
@@ -170,7 +193,7 @@ def configure(data):
         ):
             raise ValueError
     bus = {"port": port, "identity_file": str(folder / "ship.pem")}
-    if interface := data.get("interface", ""):
+    if interface := text(data, "interface", ""):
         if not re.fullmatch(r"[a-zA-Z0-9._-]{1,15}", interface):
             raise ValueError
         bus["interfaces"] = [interface]
@@ -180,7 +203,7 @@ def configure(data):
     features = {"forecast": False, "rotation": data.get("rotation") == "on"}
     if data.get("live") == "on":
         raise ValueError
-    if features["rotation"] and (data["mode"] == "discover" or (data["origin"] != live.LOCAL and not data.get("mtls"))):
+    if features["rotation"] and (data["mode"] == "discover" or (text(data, "origin") != live.LOCAL and not data.get("mtls"))):
         raise ValueError
     if data["mode"] == "discover":
         config["simulator"] = {"electrical_power_w": 0}
@@ -188,9 +211,9 @@ def configure(data):
         mode = data["mode"]
         if mode not in ("idm_read", "lpc_shadow", "lpc_control"):
             raise ValueError
-        url = urlsplit(data["origin"])
+        url = urlsplit(text(data, "origin"))
         if (
-            (url.scheme != "https" and not (local and data["origin"] == live.LOCAL and not data.get("mtls")))
+            (url.scheme != "https" and not (local and text(data, "origin") == live.LOCAL and not data.get("mtls")))
             or not url.hostname
             or url.username is not None
             or url.query
@@ -198,18 +221,18 @@ def configure(data):
             or url.path not in ("", "/")
         ):
             raise ValueError
-        if not re.fullmatch("[a-zA-Z0-9_-]{1,80}", data["entry"]) or (
-            not local and not re.fullmatch(SKI, data["peer"])
+        if not re.fullmatch("[a-zA-Z0-9_-]{1,80}", text(data, "entry")) or (
+            not local and not re.fullmatch(SKI, text(data, "peer"))
         ):
             raise ValueError
-        if not re.fullmatch("[a-zA-Z0-9_-]{43}", data["read"]):
+        if not re.fullmatch("[a-zA-Z0-9_-]{43}", text(data, "read")):
             raise ValueError
         if not local:
-            limit, minimum, nominal = map(int, (data["max"], data["min"], data["nominal"]))
+            limit, minimum, nominal = (number(data, "max"), number(data, "min"), number(data, "nominal"))
             if not 1000 <= limit <= min(20000, nominal) or (minimum and not 1000 <= minimum <= limit):
                 raise ValueError
             bus.update(
-                peer_ski=data["peer"],
+                peer_ski=text(data, "peer"),
                 lpc=dict(
                     status_dir=str(folder / "status"),
                     nominal_w=nominal,
@@ -219,12 +242,12 @@ def configure(data):
                 ),
             )
             config["mode"] = mode
-        ha = config["idm_bridge"] = dict(url=data["origin"], entry_id=data["entry"], key_file=str(folder / "read.key"))
-        files["read.key"] = data["read"]
-        if data.get("ca", "").strip():
-            if "PRIVATE" in data["ca"] or not data["ca"].strip().startswith("-----BEGIN CERTIFICATE-----"):
+        ha = config["idm_bridge"] = dict(url=data["origin"], entry_id=text(data, "entry"), key_file=str(folder / "read.key"))
+        files["read.key"] = text(data, "read")
+        if text(data, "ca", "").strip():
+            if "PRIVATE" in text(data, "ca") or not text(data, "ca").strip().startswith("-----BEGIN CERTIFICATE-----"):
                 raise ValueError
-            files["server-ca.pem"] = data["ca"].strip() + "\n"
+            files["server-ca.pem"] = text(data, "ca").strip() + "\n"
             ha["ca_file"] = str(folder / "server-ca.pem")
         if data.get("mtls"):
             if not (folder / "client-ca.pem").exists():
@@ -232,9 +255,9 @@ def configure(data):
             ha.update(client_cert_file=str(folder / "identity.pem"), client_key_file=str(folder / "identity.pem"))
         if mode == "lpc_control":
             if (
-                data.get("consent") != "4108"
-                or not re.fullmatch("[a-zA-Z0-9_-]{43}", data["control"])
-                or data["control"] == data["read"]
+                text(data, "consent") != "4108"
+                or not re.fullmatch("[a-zA-Z0-9_-]{43}", text(data, "control"))
+                or text(data, "control") == text(data, "read")
             ):
                 raise ValueError
             files["control.key"] = data["control"]
@@ -265,6 +288,16 @@ def record(folder, kind, data):
     try:
         journal.write(folder, kind, data)
     except (OSError, ValueError, sqlite3.Error):
+        if folder in RUN:
+            RUN[folder]["journal_fault"] = True
+
+
+def store(folder, watts):
+    if type(watts) is not int or watts < 0:
+        return
+    try:
+        journal.sample(folder, watts, now=int(time.time()))
+    except (OSError, sqlite3.Error):
         if folder in RUN:
             RUN[folder]["journal_fault"] = True
 
@@ -313,6 +346,7 @@ def worker(folder, state):
             elif msg == "plant observation":
                 state["last"] = int(time.time())
                 state["watts"] = row.get("electrical_power_w")
+                store(folder, state["watts"])
             elif row.get("level") == "ERROR":
                 event(folder, "Bridge error • check locally")
         child.wait()
@@ -444,7 +478,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data.encode())
 
     def do_GET(self):
-        if self.client_address[0] != "172.30.32.2":
+        if self.client_address[0] != INGRESS:
             return self.send_error(403)
         if self.path == "/state":
             with LOCK:
@@ -453,18 +487,41 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         self.send(UI.read_text().replace("__TOKEN__", TOKEN), "text/html")
 
+    def deny(self):
+        # Drain a small body first: closing a socket with unread data resets the
+        # connection, and the client would never see the 403.
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            n = -1
+        # Only the proxy needs a clean 403; other sources may see a reset.
+        if self.client_address[0] == INGRESS and 0 < n <= 32768:
+            self.rfile.read(n)
+        self.send_error(403)
+
     def do_POST(self):
-        if self.client_address[0] != "172.30.32.2" or self.headers.get("X-Bridge-CSRF") != TOKEN:
-            return self.send_error(403)
+        if self.client_address[0] != INGRESS or not hmac.compare_digest(self.headers.get("X-Bridge-CSRF", "").encode(), TOKEN.encode()):
+            return self.deny()
         try:
             n = int(self.headers["Content-Length"])
             if not 0 < n <= 32768:
                 raise ValueError
             data = json.loads(self.rfile.read(n))
+            if not isinstance(data, dict):
+                raise ValueError
             with LOCK:
                 if self.path == "/journal":
                     try:
-                        return self.send(json.dumps(journal.read(directory(data["name"]))))
+                        return self.send(json.dumps(journal.read(directory(text(data, "name")))))
+                    except (OSError, sqlite3.Error):
+                        return self.send_error(503)
+                if self.path == "/history":
+                    since = number(data, "since", 12)
+                    now = int(time.time())
+                    if not 0 <= now - since <= journal.SAMPLE_WINDOW:
+                        raise ValueError
+                    try:
+                        return self.send(json.dumps(dict(samples=journal.samples(directory(text(data, "name")), since))))
                     except (OSError, sqlite3.Error):
                         return self.send_error(503)
                 if self.path == "/plan":
@@ -472,16 +529,16 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == "/setup":
                     configure(data)
                 elif self.path == "/rotate":
-                    folder = directory(data["name"])
+                    folder = directory(text(data, "name"))
                     state = RUN[folder]
                     if state["mode"] != "observe_only" or not state["source"] or not state["features"].get("rotation"):
                         raise ValueError
                     live.renew_key(folder, json.loads((folder / "config.json").read_text())["idm_bridge"], force=True)
                     event(folder, "Read key renewed")
                 elif self.path == "/stop":
-                    stop(directory(data["name"]), True)
+                    stop(directory(text(data, "name")), True)
                 elif self.path == "/reset":
-                    folder = directory(data["name"])
+                    folder = directory(text(data, "name"))
                     if folder in RUN or (folder / "config.json").exists():
                         raise ValueError
                     (folder / "ship.pem").unlink(missing_ok=True)

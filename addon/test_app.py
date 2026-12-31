@@ -3,13 +3,16 @@
 import json
 import os
 import secrets
+import sqlite3
 import ssl
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import app
+import journal
 
 
 class Lab(unittest.TestCase):
@@ -26,6 +29,8 @@ class Lab(unittest.TestCase):
     @patch.object(app, "launch")
     @patch.object(app, "preflight")
     def test_isolation(self, preflight, launch):
+        if os.name == "nt":
+            self.skipTest("requires POSIX private file permissions")
         app.configure(self.fields)
         folder = app.directory("lab")
         self.assertNotIn("experimental_4108", json.loads((folder / "config.json").read_text()))
@@ -136,6 +141,153 @@ class Lab(unittest.TestCase):
             self.assertIn(text, app.plan({**values, **changes}))
         with self.assertRaises(ValueError):
             app.plan(dict(values, priceNow=10, pvnow="NaN"))
+
+
+class Gates(unittest.TestCase):
+    """Every POST path is gated by source address, token and field types."""
+
+    @classmethod
+    def setUpClass(cls):
+        import threading
+        from http.server import ThreadingHTTPServer
+
+        old = os.umask(0o077)
+        cls.addClassCleanup(os.umask, old)
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        change = patch.object(app, "ROOT", Path(temp.name))
+        change.start()
+        cls.addClassCleanup(change.stop)
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.addClassCleanup(cls.server.server_close)
+        cls.addClassCleanup(cls.server.shutdown)
+
+    def request(self, path, data=None, token=None, ingress=True):
+        import http.client
+
+        body = None if data is None else data if isinstance(data, bytes) else json.dumps(data)
+        with patch.object(app, "INGRESS", "127.0.0.1" if ingress else "192.0.2.9"):
+            conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=10)
+            try:
+                conn.request("GET" if body is None else "POST", path, body, {"X-Bridge-CSRF": token} if token else {})
+                response = conn.getresponse()
+                return response.status, response.read()
+            finally:
+                conn.close()
+
+    def test_source_and_token_gates(self):
+        self.assertEqual(app.INGRESS, "172.30.32.2")
+        self.assertEqual(self.request("/", ingress=False)[0], 403)
+        self.assertEqual(self.request("/state", ingress=False)[0], 403)
+        self.assertIn(app.TOKEN.encode(), self.request("/")[1])
+        for path in ("/journal", "/plan", "/setup", "/history", "/rotate", "/stop", "/reset"):
+            self.assertEqual(self.request(path, {"name": "lab"})[0], 403, path)
+            self.assertEqual(self.request(path, {"name": "lab"}, "x" * 43)[0], 403, path)
+            self.assertEqual(self.request(path, {"name": "lab"}, app.TOKEN, ingress=False)[0], 403, path)
+        (app.ROOT / "gone").mkdir()
+        self.assertEqual(self.request("/reset", {"name": "gone"}, app.TOKEN)[0], 200)
+        self.assertEqual(self.request("/reset", {"name": "lab"}, app.TOKEN)[0], 400)  # no such plant: the event write fails, nothing is created
+
+    def test_field_types(self):
+        status, _ = self.request("/journal", ["lab"], app.TOKEN)
+        self.assertEqual(status, 400)
+        self.assertEqual(self.request("/journal", {"name": ["lab"]}, app.TOKEN)[0], 400)
+        for bad in ({"ca": []}, {"ca": None}, {"origin": 1}, {"peer": ["a" * 40]}, {"max": 3200.5}, {"max": True}, {"port": "4712 "}):
+            fields = dict(name="badtypes", port=4712, mode="lpc_shadow", origin="https://ha.example.org", entry="t", peer="a" * 40,
+                          read="r" * 43, min=0, max=3200, nominal=8000, ca="", consent="", control="", interface="")
+            with patch.object(app, "preflight"), self.assertRaises(ValueError):
+                app.configure({**fields, **bad})
+
+    def test_constant_time_comparison(self):
+        import hmac
+        import inspect
+
+        self.assertIn("compare_digest", inspect.getsource(app.Handler.do_POST))
+
+    def test_history(self):
+        folder = app.ROOT / "hist"
+        folder.mkdir()
+        now = int(time.time())
+        journal.sample(folder, 1000, now=now - 120)
+        journal.sample(folder, 2000, now=now - 60)
+        self.assertEqual(self.request("/history", {"name": "hist", "since": now - 3600}, app.TOKEN)[0], 200)
+        self.assertEqual(json.loads(self.request("/history", {"name": "hist", "since": now - 3600}, app.TOKEN)[1]),
+                         {"samples": [[now - 120 - (now - 120) % 60, 1000, 1000], [now - 60 - (now - 60) % 60, 2000, 2000]]})
+        cutoff = now - 60 - (now - 60) % 60
+        self.assertEqual(json.loads(self.request("/history", {"name": "hist", "since": cutoff}, app.TOKEN)[1])["samples"],
+                         [[cutoff, 2000, 2000]])
+        self.assertEqual(json.loads(self.request("/history", {"name": "absent", "since": now - 60}, app.TOKEN)[1]), {"samples": []})
+        lean = app.ROOT / "lean"
+        lean.mkdir()
+        journal.write(lean, "unavailable", {}, now=int(time.time()))
+        status, body = self.request("/history", {"name": "lean", "since": now - 60}, app.TOKEN)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), {"samples": []})
+        for since in (now + 3600, now - 90000, True, "yesterday", None):
+            self.assertEqual(self.request("/history", {"name": "hist", "since": since}, app.TOKEN)[0], 400)
+        self.assertEqual(self.request("/history", {"name": "../x", "since": now}, app.TOKEN)[0], 400)
+
+    def test_history_at_retention_boundary(self):
+        folder = app.ROOT / "edge"
+        folder.mkdir()
+        base = 1_800_000_360
+        journal.sample(folder, 1000, now=base - 86400)
+        with patch.object(app.time, "time", return_value=base + 0.9):
+            status, body = self.request("/history", {"name": "edge", "since": base - 86400}, app.TOKEN)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), {"samples": [[base - 86400, 1000, 1000]]})
+
+    def test_history_errors(self):
+        folder = app.ROOT / "err"
+        folder.mkdir()
+        now = int(time.time())
+        self.assertEqual(self.request("/history", {"name": "err", "since": 1.5}, app.TOKEN)[0], 400)
+        with patch.object(journal, "samples", side_effect=sqlite3.Error("locked")):
+            self.assertEqual(self.request("/history", {"name": "err", "since": now - 60}, app.TOKEN)[0], 503)
+
+
+class Types(unittest.TestCase):
+    def test_helpers(self):
+        self.assertEqual(app.text({"a": "x"}, "a"), "x")
+        self.assertEqual(app.number({"n": "4712"}, "n"), 4712)
+        self.assertEqual(app.number({"n": 5}, "n"), 5)
+        self.assertEqual(app.text({}, "a", "d"), "d")
+        for data, key in (({"a": 1}, "a"), ({}, "a"), ({"a": None}, "a")):
+            with self.assertRaises(ValueError):
+                app.text(data, key)
+        for value in (True, 1.5, "4712 ", "-1", "١٢٣", "123456"):
+            with self.assertRaises(ValueError):
+                app.number({"n": value}, "n")
+        with self.assertRaises(ValueError): app.number({}, "n")
+        with self.assertRaises(ValueError):
+            app.text({"a": 1}, "a", "d")
+
+
+class Store(unittest.TestCase):
+    """Invalid readings never latch journal_fault; storage faults do."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = patch.object(app, "ROOT", Path(temp.name))
+        root.start()
+        self.addCleanup(root.stop)
+        self.folder = app.ROOT
+        app.RUN[self.folder] = {}
+        self.addCleanup(app.RUN.pop, self.folder, None)
+
+    def test_store(self):
+        app.store(self.folder, None)
+        self.assertNotIn("journal_fault", app.RUN[self.folder])
+        self.assertEqual(journal.samples(self.folder, 0), [])
+        with patch.object(app.time, "time", return_value=1_800_000_005):
+            app.store(self.folder, 1500)
+        self.assertEqual(journal.samples(self.folder, 0), [[1_800_000_000, 1500, 1500]])
+        self.assertNotIn("journal_fault", app.RUN[self.folder])
+        with patch.object(app.journal, "sample", side_effect=OSError):
+            app.store(self.folder, 1500)
+        self.assertTrue(app.RUN[self.folder]["journal_fault"])
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -35,6 +36,9 @@ func testSKI(t *testing.T, file, id string) string {
 }
 
 func TestIdentityPersists(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires POSIX private key permissions")
+	}
 	path := filepath.Join(t.TempDir(), "identity.pem")
 	first := testSKI(t, path, "bridge")
 	if second := testSKI(t, path, "bridge"); second != first {
