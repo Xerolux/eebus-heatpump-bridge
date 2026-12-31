@@ -138,5 +138,81 @@ class Lab(unittest.TestCase):
             app.plan(dict(values, priceNow=10, pvnow="NaN"))
 
 
+class Gates(unittest.TestCase):
+    """Every POST path is gated by source address, token and field types."""
+
+    @classmethod
+    def setUpClass(cls):
+        import threading
+        from http.server import ThreadingHTTPServer
+
+        old = os.umask(0o077)
+        cls.addClassCleanup(os.umask, old)
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        change = patch.object(app, "ROOT", Path(temp.name))
+        change.start()
+        cls.addClassCleanup(change.stop)
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.addClassCleanup(cls.server.server_close)
+        cls.addClassCleanup(cls.server.shutdown)
+
+    def request(self, path, data=None, token=None, ingress=True):
+        import http.client
+
+        body = None if data is None else data if isinstance(data, bytes) else json.dumps(data)
+        with patch.object(app, "INGRESS", "127.0.0.1" if ingress else "192.0.2.9"):
+            conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=10)
+            try:
+                conn.request("GET" if body is None else "POST", path, body, {"X-Bridge-CSRF": token} if token else {})
+                response = conn.getresponse()
+                return response.status, response.read()
+            finally:
+                conn.close()
+
+    def test_source_and_token_gates(self):
+        self.assertEqual(self.request("/", ingress=False)[0], 403)
+        self.assertEqual(self.request("/state", ingress=False)[0], 403)
+        self.assertIn(app.TOKEN.encode(), self.request("/")[1])
+        for path in ("/journal", "/plan", "/setup", "/history", "/rotate", "/stop", "/reset"):
+            self.assertEqual(self.request(path, {"name": "lab"})[0], 403, path)
+            self.assertEqual(self.request(path, {"name": "lab"}, "x" * 43)[0], 403, path)
+            self.assertEqual(self.request(path, {"name": "lab"}, app.TOKEN, ingress=False)[0], 403, path)
+        self.assertEqual(self.request("/reset", {"name": "lab"}, app.TOKEN)[0], 200)
+
+    def test_field_types(self):
+        status, _ = self.request("/journal", ["lab"], app.TOKEN)
+        self.assertEqual(status, 400)
+        self.assertEqual(self.request("/journal", {"name": ["lab"]}, app.TOKEN)[0], 400)
+        for bad in ({"ca": []}, {"ca": None}, {"origin": 1}, {"peer": ["a" * 40]}, {"max": 3200.5}, {"max": True}, {"port": "4712 "}):
+            fields = dict(name="badtypes", port=4712, mode="lpc_shadow", origin="https://ha.example.org", entry="t", peer="a" * 40,
+                          read="r" * 43, min=0, max=3200, nominal=8000, ca="", consent="", control="", interface="")
+            with patch.object(app, "preflight"), self.assertRaises(ValueError):
+                app.configure({**fields, **bad})
+
+    def test_constant_time_comparison(self):
+        import hmac
+        import inspect
+
+        self.assertIn("compare_digest", inspect.getsource(app.Handler.do_POST))
+
+
+class Types(unittest.TestCase):
+    def test_helpers(self):
+        self.assertEqual(app.text({"a": "x"}, "a"), "x")
+        self.assertEqual(app.number({"n": "4712"}, "n"), 4712)
+        self.assertEqual(app.number({"n": 5}, "n"), 5)
+        self.assertEqual(app.text({}, "a", "d"), "d")
+        for data, key in (({"a": 1}, "a"), ({}, "a"), ({"a": None}, "a")):
+            with self.assertRaises(ValueError):
+                app.text(data, key)
+        for value in (True, 1.5, "4712 ", "-1", "١٢٣", "123456"):
+            with self.assertRaises(ValueError):
+                app.number({"n": value}, "n")
+        with self.assertRaises(ValueError):
+            app.text({"a": 1}, "a", "d")
+
+
 if __name__ == "__main__":
     unittest.main()
