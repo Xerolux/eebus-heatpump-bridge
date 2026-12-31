@@ -80,6 +80,7 @@ def samples(folder, since):
     if not (folder / "journal.db").exists():
         return []
     with closing(sqlite3.connect(folder / "journal.db", timeout=2)) as db:
+        db.execute(_SAMPLES)
         return [
             list(row)
             for row in db.execute("SELECT minute,lo,hi FROM samples WHERE minute >= ? ORDER BY minute", (since - since % 60,))

@@ -5,6 +5,7 @@ import os
 import secrets
 import ssl
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -201,6 +202,29 @@ class Gates(unittest.TestCase):
         import inspect
 
         self.assertIn("compare_digest", inspect.getsource(app.Handler.do_POST))
+
+    def test_history(self):
+        folder = app.ROOT / "hist"
+        folder.mkdir()
+        now = int(time.time())
+        journal.sample(folder, 1000, now=now - 120)
+        journal.sample(folder, 2000, now=now - 60)
+        self.assertEqual(self.request("/history", {"name": "hist", "since": now - 3600}, app.TOKEN)[0], 200)
+        self.assertEqual(json.loads(self.request("/history", {"name": "hist", "since": now - 3600}, app.TOKEN)[1]),
+                         {"samples": [[now - 120 - (now - 120) % 60, 1000, 1000], [now - 60 - (now - 60) % 60, 2000, 2000]]})
+        cutoff = now - 60 - (now - 60) % 60
+        self.assertEqual(json.loads(self.request("/history", {"name": "hist", "since": cutoff}, app.TOKEN)[1])["samples"],
+                         [[cutoff, 2000, 2000]])
+        self.assertEqual(json.loads(self.request("/history", {"name": "absent", "since": now - 60}, app.TOKEN)[1]), {"samples": []})
+        lean = app.ROOT / "lean"
+        lean.mkdir()
+        journal.write(lean, "unavailable", {}, now=int(time.time()))
+        status, body = self.request("/history", {"name": "lean", "since": now - 60}, app.TOKEN)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), {"samples": []})
+        for since in (now + 1, now - 90000, True, "yesterday", None):
+            self.assertEqual(self.request("/history", {"name": "hist", "since": since}, app.TOKEN)[0], 400)
+        self.assertEqual(self.request("/history", {"name": "../x", "since": now}, app.TOKEN)[0], 400)
 
 
 class Types(unittest.TestCase):

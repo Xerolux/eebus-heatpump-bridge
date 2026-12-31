@@ -503,6 +503,14 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send(json.dumps(journal.read(directory(text(data, "name")))))
                     except (OSError, sqlite3.Error):
                         return self.send_error(503)
+                if self.path == "/history":
+                    since = number(data, "since", 12)
+                    if not 0 <= time.time() - since <= journal.SAMPLE_WINDOW:
+                        raise ValueError
+                    try:
+                        return self.send(json.dumps(dict(samples=journal.samples(directory(text(data, "name")), since))))
+                    except (OSError, sqlite3.Error):
+                        return self.send_error(503)
                 if self.path == "/plan":
                     return self.send(json.dumps(plan(data)))
                 if self.path == "/setup":
