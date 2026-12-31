@@ -28,7 +28,6 @@ Every finding below was reproduced in the source. One reviewer claim was refuted
 | F2 | medium | `internal/eebus/itpcm_server.go:107-109` | `CloseUnsolicited()` has no caller outside tests. The unsolicited write window stays open indefinitely. |
 | F3 | medium | `internal/eebus/itpcm_server.go:196-209` | The table is committed and published before the plan is published. If the plan fails, the write is reported as rejected while the table stays. |
 | F4 | low | `internal/eebus/control.go:10`, `observer.go:150` | `fresh()` accepts no clock skew; the observer accepts 5 s into the future. |
-| F5 | low | `internal/eebus/node.go:111-157` | Error paths after `Setup()` do not shut the node down. |
 | F6 | low | `addon/app.py:457` | CSRF token compared with `!=`. |
 | F7 | low | `addon/app.py:124,225` | Non-string fields raise `AttributeError`, which is not caught. The handler thread dies. |
 | F8 | low | `addon/smoke.py` | Asserts less than its name claims. `GET /` with a non-ingress source and a wrong token are untested. |
@@ -39,6 +38,8 @@ Deliberate, documented behaviour that stays unchanged:
 - **Heartbeat loss keeps the peer's stricter limit.** `maintain()` renews `s.held` in the `failsafe` state. Only `docs/lpc.md:129` is corrected so that it describes control mode accurately.
 - **HA call under `s.mu`** in `lpc.go` and `control.go`. Bounded to 3 s. Deadlines are minima, so the effect is a delay of a few seconds. Not restructured.
 - **Duration parsing in eebus-go.** The library reports `Duration == 0` for an unparseable period. Recorded in `docs/protocol-mapping.md` as outside the tested profile.
+
+Refuted: "error paths after `Setup()` leak the node". In eebus-go v0.8.0 `Setup()` does not bind the port or start mDNS; that happens in `Start()`, which is the last step. `Shutdown()` is a no-op while `isRunning` is false, so a deferred shutdown on those paths would be dead code.
 
 Refuted: "duplicate success Result". `spine-go/device_local.go:467-475` acknowledges Call, Reply and Notify only. The bridge's own `ResultSuccess` for writes is required and stays.
 
@@ -61,10 +62,6 @@ New rules:
 ### 3.2 Clock skew
 
 `fresh()` accepts a sample up to 5 s in the future, matching `observer.go`. Age is computed as `now − observed`, clamped at zero, and must not exceed one minute. `observed` must not be later than `now + 5 s`.
-
-### 3.3 Node shutdown on error
-
-In `node.go`, after `node.Setup()` succeeds, a deferred shutdown is installed and cancelled only on the success path.
 
 ### 3.4 Close the unsolicited window
 
@@ -139,7 +136,7 @@ Two buttons in the 14-day dialog: `Als JSON exportieren` and `Als CSV exportiere
 Go:
 
 - `go test -race ./...` and `go vet ./...` pass on Linux. On Windows the two permission tests skip.
-- New tests: release while faulted (accepted, failed, active still rejected), clock skew at +4 s and +6 s, unsolicited window closed after an accepted write, plan publication failure leaves no table behind, node shutdown on an error after `Setup()`.
+- New tests: release while faulted (accepted, failed, active still rejected), clock skew at +4 s and +6 s, unsolicited window closed after an accepted write, plan publication failure leaves no table behind.
 - Existing tests that assert the old fault behaviour are adapted, not deleted.
 
 Python:
