@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -13,6 +14,9 @@ import (
 )
 
 func TestPlanRecorderAppendsAcrossRestart(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires POSIX private file permissions")
+	}
 	path := filepath.Join(t.TempDir(), "plans.jsonl")
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
