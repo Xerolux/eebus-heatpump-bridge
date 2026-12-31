@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.10 · 2026-12-31 · Visible power line
+
+- Draw a line over the power band on the card and in the daily chart. With one reading per minute, or a steady load, the band between minimum and maximum had no height and the chart looked empty.
+- One caption line for the chart instead of two that ran into each other.
+
 ## 0.0.9 · 2026-12-31 · Audit fixes and dashboard history
 
 - Allow a confirmed release while automatic control is faulted. An acquisition, a renewal and any active limit stay blocked until restart. A withdrawal by the trusted peer is now sent to Home Assistant; a failed release keeps the fault, a confirmed one clears it. This changes the behaviour documented for 0.0.3 to 0.0.8.
