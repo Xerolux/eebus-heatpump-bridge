@@ -114,3 +114,37 @@ func TestNoStaleRenewal(t *testing.T) {
 		t.Fatal(w.ops)
 	}
 }
+
+func TestReleaseWhileFaulted(t *testing.T) {
+	now := time.Now()
+	s, w, m := liveFixture(now)
+	s.lastBeat = now
+	if !s.request(now, uc.LoadLimit{Value: 3200, IsActive: true}) {
+		t.Fatal(w.ops)
+	}
+	// A failed renewal blocks the bridge.
+	w.fail = true
+	later := now.Add(61 * time.Second)
+	m.state.ObservedAt = later
+	_, _ = s.shadow.ReadState(context.Background())
+	s.maintain(later)
+	if !s.fault || s.status(later).Physical != "unconfirmed" {
+		t.Fatal("renewal failure did not block the bridge")
+	}
+	// An active write stays rejected while faulted.
+	if s.request(later, uc.LoadLimit{Value: 3200, IsActive: true}) || len(w.ops) != 2 {
+		t.Fatal("active write while faulted", w.ops)
+	}
+	// A withdrawal whose command fails keeps the fault and the limit.
+	if s.request(later, uc.LoadLimit{}) || !s.fault || !s.owned || len(w.ops) != 3 {
+		t.Fatal("failed release changed the state", w.ops)
+	}
+	// A confirmed withdrawal clears the fault.
+	w.fail = false
+	if !s.request(later, uc.LoadLimit{}) || s.fault || s.owned || len(w.ops) != 4 || w.ops[3] != "release" {
+		t.Fatal("confirmed release did not clear the fault", w.ops)
+	}
+	if s.status(later).Physical != "idle" {
+		t.Fatal(s.status(later))
+	}
+}

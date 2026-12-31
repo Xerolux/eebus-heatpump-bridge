@@ -21,7 +21,12 @@ func (s *lpcServer) request(now time.Time, req uc.LoadLimit) bool {
 		return false
 	}
 	if s.writer != nil {
-		if s.fault || (s.owned && !now.Before(s.validUntil)) {
+		if s.fault {
+			// A withdrawal is the safe direction even after a failed command.
+			if req.IsActive || !s.owned {
+				return false
+			}
+		} else if s.owned && !now.Before(s.validUntil) {
 			return false
 		}
 		if req.IsActive {
@@ -55,6 +60,10 @@ func (s *lpcServer) command(op string, now time.Time) bool {
 		return false
 	}
 	s.log.Info("lease confirmed", "operation", op, "watts", s.held)
+	if op == "release" && s.fault {
+		s.fault = false
+		s.log.Info("fault cleared by confirmed release")
+	}
 	s.owned = op != "release"
 	s.validUntil = now.Add(5 * time.Minute)
 	s.renewAt = now.Add(time.Minute)
