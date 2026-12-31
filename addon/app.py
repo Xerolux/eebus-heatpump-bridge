@@ -292,6 +292,16 @@ def record(folder, kind, data):
             RUN[folder]["journal_fault"] = True
 
 
+def store(folder, watts):
+    if type(watts) is not int or watts < 0:
+        return
+    try:
+        journal.sample(folder, watts, now=int(time.time()))
+    except (OSError, sqlite3.Error):
+        if folder in RUN:
+            RUN[folder]["journal_fault"] = True
+
+
 def event(folder, msg, detail=""):
     record(folder, msg, detail)
     with EVENT_LOCK:
@@ -336,6 +346,7 @@ def worker(folder, state):
             elif msg == "plant observation":
                 state["last"] = int(time.time())
                 state["watts"] = row.get("electrical_power_w")
+                store(folder, state["watts"])
             elif row.get("level") == "ERROR":
                 event(folder, "Bridge error • check locally")
         child.wait()

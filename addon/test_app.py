@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import app
+import journal
 
 
 class Lab(unittest.TestCase):
@@ -216,6 +217,32 @@ class Types(unittest.TestCase):
                 app.number({"n": value}, "n")
         with self.assertRaises(ValueError):
             app.text({"a": 1}, "a", "d")
+
+
+class Store(unittest.TestCase):
+    """Invalid readings never latch journal_fault; storage faults do."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = patch.object(app, "ROOT", Path(temp.name))
+        root.start()
+        self.addCleanup(root.stop)
+        self.folder = app.ROOT
+        app.RUN[self.folder] = {}
+        self.addCleanup(app.RUN.pop, self.folder, None)
+
+    def test_store(self):
+        app.store(self.folder, None)
+        self.assertNotIn("journal_fault", app.RUN[self.folder])
+        self.assertEqual(journal.samples(self.folder, 0), [])
+        with patch.object(app.time, "time", return_value=1_800_000_005):
+            app.store(self.folder, 1500)
+        self.assertEqual(journal.samples(self.folder, 0), [[1_800_000_000, 1500, 1500]])
+        self.assertNotIn("journal_fault", app.RUN[self.folder])
+        with patch.object(app.journal, "sample", side_effect=OSError):
+            app.store(self.folder, 1500)
+        self.assertTrue(app.RUN[self.folder]["journal_fault"])
 
 
 if __name__ == "__main__":

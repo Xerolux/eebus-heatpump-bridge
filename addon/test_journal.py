@@ -25,3 +25,27 @@ class Journal(unittest.TestCase):
             self.assertEqual(rows[0][1], "unavailable")
             self.assertEqual(len(rows), 18)
             self.assertEqual(journal.read(root, now=now + journal.WINDOW + 1), [])
+
+    def test_samples(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            now = 1_800_000_000
+            for offset, watts in ((0, 1000), (5, 3000), (65, 2000)):
+                journal.sample(root, watts, now=now + offset)
+            self.assertEqual(journal.samples(root, now), [[now, 1000, 3000], [now + 60, 2000, 2000]])
+            self.assertEqual(journal.samples(root, now + 60), [[now + 60, 2000, 2000]])
+            self.assertEqual(journal.samples(root, now + 120), [])
+            for bad in (-1, 1500.5, "1500", True, None):
+                with self.assertRaises(ValueError):
+                    journal.sample(root, bad, now=now)
+            journal.sample(root, 1500, now=now + journal.SAMPLE_WINDOW + 3600)
+            self.assertEqual(journal.samples(root, now - 1), [[now + journal.SAMPLE_WINDOW + 3600, 1500, 1500]])
+            journal.prune(root)
+            self.assertEqual(journal.samples(root, now - 1), [[now + journal.SAMPLE_WINDOW + 3600, 1500, 1500]])
+
+    def test_prune_without_samples(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            journal.write(root, "unavailable", {}, now=1_800_000_000)
+            journal.prune(root)
+            self.assertEqual(journal.samples(root, 0), [])
