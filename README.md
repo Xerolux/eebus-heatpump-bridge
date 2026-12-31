@@ -56,16 +56,16 @@ Den [iDM Predictive Advisor](https://xerolux.github.io/idm-heatpump-hass/docs/de
 
 Im App-Store das Repository `https://github.com/Xerolux/eebus-heatpump-bridge` hinzufügen. [Einrichtung, Zertifikate und Testbetrieb](addon/DOCS.md). Die Suche schreibt keine Register. Jede Anlage braucht einen eigenen SHIP-Port und eine separat bestätigte Gegenstelle. Nach einem Neustart die experimentelle Steuerung bewusst neu einrichten.
 
-## 0.0.9 · Vorabversion für das Labor
+## 0.0.10 · Laborversion
 
-[Download und Prüfsummen](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.9) · [Projektseite](https://xerolux.github.io/eebus-heatpump-bridge/) · [Änderungen](CHANGELOG.md)
+[Download und Prüfsummen](https://github.com/Xerolux/eebus-heatpump-bridge/releases/tag/v0.0.10) · [Projektseite](https://xerolux.github.io/eebus-heatpump-bridge/) · [Änderungen](CHANGELOG.md)
 
 Für Linux x86-64 das Paket `amd64`, für 64-Bit-ARM das Paket `arm64` und jeweils `SHA256SUMS` herunterladen. Im Downloadverzeichnis ausführen, bei ARM64 den Namen anpassen.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf eebus-heatpump-bridge-0.0.9-linux-amd64.tar.gz
-cd eebus-heatpump-bridge-0.0.9-linux-amd64
+tar -xzf eebus-heatpump-bridge-0.0.10-linux-amd64.tar.gz
+cd eebus-heatpump-bridge-0.0.10-linux-amd64
 ./bridge -config config.example.yaml -once
 ```
 

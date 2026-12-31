@@ -50,6 +50,7 @@ def read(folder, *, now=None):
         return []
     now = int(time.time() if now is None else now)
     with closing(sqlite3.connect(folder / "journal.db", timeout=2)) as db:
+        db.execute(_EVENTS)
         return [
             [ts, kind, json.loads(payload)]
             for ts, kind, payload in db.execute(

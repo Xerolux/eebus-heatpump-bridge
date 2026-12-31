@@ -54,7 +54,7 @@ dialog summary{font-size:14px;padding:11px 0;border-top:1px solid var(--line)}
 @media(max-width:680px){body{padding:14px 13px 36px}header{margin:0 0 12px}header button{padding:9px 11px}article{gap:10px;grid-template-columns:minmax(0,1fr)}.hero{padding:18px}.hero svg{width:93px;right:12px;top:20px}.hero strong{font-size:28px}.hero small{font-size:12px}.hero p{font-size:14px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stat{padding:12px}.stat b{font-size:16px}.box,.panel{padding:15px}.bars{grid-template-columns:repeat(12,1fr)}dialog{padding:14px}dialog>div>button:first-child{float:none;margin-bottom:10px}dialog section{gap:7px;grid-template-columns:1fr 1fr}.actions button{flex:1 1 165px}}
 
 </style>
-<header><div><small>XEROLUX · 0.0.9</small><h1>EEBUS Bridge</h1></div><button class="soft" id="configure">Anlage einrichten</button></header>
+<header><div><small>XEROLUX · 0.0.10</small><h1>EEBUS Bridge</h1></div><button class="soft" id="configure">Anlage einrichten</button></header>
 <aside id="notice" role="status"></aside>
 <main id="cards"></main><dialog id="journal"><div id="report"></div></dialog>
 <details class="panel" id="wizard"><summary>Anlage einrichten</summary>
@@ -153,14 +153,14 @@ function dayChart(list,events,start){
  const capped=steps.some(s=>s[1]!=null)
  const top=Math.max(1,...power.map(p=>p[2]),...steps.map(s=>s[1]||0))*1.1
  const x=t=>(3+594*(t-start)/(endDay-start)).toFixed(1),y=v=>(80-70*v/top).toFixed(1)
- const area=band(power,x,y)
+ const {area,edge}=band(power,x,y)
  let line=''
  for(const [ts,cap] of steps)line+=(line?'L':'M')+x(ts)+','+(cap==null?90:y(cap))
  if(steps.length&&steps.at(-1)[0]<endDay){const last=steps.at(-1)[1];line+='L'+x(endDay)+','+(last==null?90:y(last))}
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
  svg.setAttribute('class','graph');svg.setAttribute('viewBox','0 0 600 90');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true')
  if(!capped)line=''
- svg.innerHTML='<path d="M0 10H600M0 45H600M0 80H600" stroke="var(--line)" stroke-dasharray="4 5"/><path d="'+area+'" fill="#19a695" fill-opacity=".28"/><path d="'+line+'" stroke="#d99b37" stroke-width="2" fill="none"/>'
+ svg.innerHTML='<path d="M0 10H600M0 45H600M0 80H600" stroke="var(--line)" stroke-dasharray="4 5"/><path d="'+area+'" fill="#19a695" fill-opacity=".28"/><path d="'+edge+'" stroke="#19a695" stroke-width="2" fill="none"/><path d="'+line+'" stroke="#d99b37" stroke-width="2" fill="none"/>'
  list.append(svg)
  const capAt=t=>{let c=null;for(const [ts,v] of steps){if(ts>t)break;c=v}return c}
  let above=0,within=0,none=0
@@ -268,24 +268,25 @@ function fold(el,id,title){
 const store=new Map(),ranges=new Map()
 const X=(t,start,end)=>(3+594*(t*1000-start)/(end-start)).toFixed(1),Y=(v,top)=>(80-70*v/top).toFixed(1)
 async function loadHistory(name){try{const r=await post('history',{name,since:Math.floor(Date.now()/1000)-86400});if(Array.isArray(r?.samples))store.set(name,r.samples.filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])&&Number.isFinite(p[2])))}catch(e){}}
+// Area between the per-minute minimum and maximum, plus a stroked edge so a
+// flat reading is still visible. A gap of more than 90 seconds starts a new segment.
 function band(s,x,y){
- let d='',upper=[],lower=[],prev
- const close=()=>{if(upper.length>1)d+='M'+upper.join('L')+'L'+lower.reverse().join('L')+'Z';upper=[];lower=[]}
+ let area='',edge='',upper=[],lower=[],prev
+ const close=()=>{if(upper.length>1){area+='M'+upper.join('L')+'L'+lower.reverse().join('L')+'Z';edge+='M'+upper.slice().reverse().join('L')}upper=[];lower=[]}
  for(const p of s){
   if(prev&&p[0]-prev>90)close()
   upper.push(x(p[0])+','+y(p[2]));lower.push(x(p[0])+','+y(p[1]));prev=p[0]}
  close()
- return d
+ return {area,edge}
 }
 function historyPlot(box,s,start,end){
  const top=Math.max(1,...s.map(p=>p[2]))*1.1
- const d=band(s,t=>X(t,start,end),v=>Y(v,top))
+ const {area,edge}=band(s,t=>X(t,start,end),v=>Y(v,top))
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
  svg.setAttribute('class','graph');svg.setAttribute('viewBox','0 0 600 90');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true')
- svg.innerHTML='<path d="M0 10H600M0 45H600M0 80H600" stroke="var(--line)" stroke-dasharray="4 5"/><path d="'+d+'" fill="#19a695" fill-opacity=".28"/>'
+ svg.innerHTML='<path d="M0 10H600M0 45H600M0 80H600" stroke="var(--line)" stroke-dasharray="4 5"/><path d="'+area+'" fill="#19a695" fill-opacity=".28"/><path d="'+edge+'" stroke="#19a695" stroke-width="2" fill="none"/>'
  box.append(svg)
- add(box,'small','Band aus Minimum und Maximum je Minute · Lücke = kein Messwert')
- add(box,'small',watts(Math.min(...s.map(p=>p[1])))+' bis '+watts(Math.max(...s.map(p=>p[2]))))
+ add(box,'small',watts(Math.min(...s.map(p=>p[1])))+' bis '+watts(Math.max(...s.map(p=>p[2])))+' · Band aus Minimum und Maximum je Minute, Linie für gleichbleibende Leistung · Lücke = kein Messwert')
 }
 function plot(el,row){
  const span=(ranges.get(row.name)||3600)*1000,end=Math.floor(Date.now()/1000)*1000,start=end-span

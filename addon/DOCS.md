@@ -1,4 +1,4 @@
-# EEBUS Heat Pump Bridge · 0.0.9
+# EEBUS Heat Pump Bridge · 0.0.10
 
 [Öffne die Bildergalerie mit Einrichtung, Handyansicht und Verlauf](https://xerolux.github.io/eebus-heatpump-bridge/#bilder). Alle Aufnahmen zeigen Beispieldaten.
 
