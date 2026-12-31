@@ -1030,14 +1030,18 @@ Add directly above it:
 const store=new Map(),ranges=new Map()
 const X=(t,start,end)=>(3+594*(t*1000-start)/(end-start)).toFixed(1),Y=(v,top)=>(80-70*v/top).toFixed(1)
 async function loadHistory(name){try{const r=await post('history',{name,since:Math.floor(Date.now()/1000)-86400});if(Array.isArray(r?.samples))store.set(name,r.samples.filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])&&Number.isFinite(p[2])))}catch(e){}}
-function historyPlot(box,s,start,end){
- const top=Math.max(1,...s.map(p=>p[2]))*1.1
+function band(s,x,y){
  let d='',upper=[],lower=[],prev
  const close=()=>{if(upper.length>1)d+='M'+upper.join('L')+'L'+lower.reverse().join('L')+'Z';upper=[];lower=[]}
  for(const p of s){
   if(prev&&p[0]-prev>90)close()
-  upper.push(X(p[0],start,end)+','+Y(p[2],top));lower.push(X(p[0],start,end)+','+Y(p[1],top));prev=p[0]}
+  upper.push(x(p[0])+','+y(p[2]));lower.push(x(p[0])+','+y(p[1]));prev=p[0]}
  close()
+ return d
+}
+function historyPlot(box,s,start,end){
+ const top=Math.max(1,...s.map(p=>p[2]))*1.1
+ const d=band(s,t=>X(t,start,end),v=>Y(v,top))
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
  svg.setAttribute('class','graph');svg.setAttribute('viewBox','0 0 600 90');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true')
  svg.innerHTML='<path d="M0 10H600M0 45H600M0 80H600" stroke="var(--line)" stroke-dasharray="4 5"/><path d="'+d+'" fill="#19a695" fill-opacity=".28"/>'
@@ -1059,7 +1063,7 @@ function plot(el,row){
 }
 ```
 
-`d` contains only output of `X` and `Y`, both derived from numbers that passed `Number.isFinite`. `draw` keeps calling `plot(a,row)`.
+`band` fills the area between the per-minute minimum and maximum and starts a new area after a gap of more than 90 seconds. Its output contains only numbers produced by `x` and `y`, which derive from values that passed `Number.isFinite`. Task 13 reuses `band`, `X` and `Y`. `draw` keeps calling `plot(a,row)`.
 
 - [ ] **Step 2: Load history before drawing**
 
@@ -1158,58 +1162,13 @@ function dayChart(list,events,start){
  const steps=limitSteps(events,start),power=(store.get(current)||[]).filter(p=>p[0]>=start&&p[0]<start+86400&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Number.isFinite(p[2]))
  const top=Math.max(1,...power.map(p=>p[2]),...steps.map(s=>s[1]||0))*1.1
  const x=t=>(3+594*(t-start)/86400).toFixed(1),y=v=>(80-70*v/top).toFixed(1)
- let band='',upper=[],lower=[],prev
- const close=()=>{if(upper.length>1)band+='M'+upper.join('L')+'L'+lower.reverse().join('L')+'Z';upper=[];lower=[]}
- for(const p of power){
-  if(prev&&p[0]-prev>90)close()
-  upper.push(x(p[0])+','+y(p[2]));lower.push(x(p[0])+','+y(p[1]));prev=p[0]}
- close()
+ const area=band(power,x,y)
  let line=''
  for(const [ts,cap] of steps)line+=(line?'L':'M')+x(ts)+','+(cap==null?90:y(cap))
  if(steps.length&&steps.at(-1)[0]<start+86400){const last=steps.at(-1)[1];line+='L'+x(start+86400)+','+(last==null?90:y(last))}
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
  svg.setAttribute('class','graph');svg.setAttribute('viewBox','0 0 600 90');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true')
- svg.innerHTML='<path d="M0 10H600M0 45H600M0 80H600" stroke="var(--line)" stroke-dasharray="4 5"/><path d="'+band+'" fill="#19a695" fill-opacity=".28"/><path d="'+line+'" stroke="#d99b37" stroke-width="2" fill="none"/>'
- list.append(svg)
- const capped=steps.some(s=>s[1]!=null)
- const capAt=t=>{let c=null;for(const [ts,v] of steps){if(ts>t)break;c=v}return c}
- let above=0,within=0
- for(const p of power){const c=capAt(p[0]);if(c==null)continue;if(p[2]>c)above++;else within++}
- list.append(node('p',!capped?'Keine Grenze an diesem Tag.':!power.length?'Gelbe Linie: Grenze laut Journal. Für diesen Tag liegen keine Leistungsminuten vor.':above+' Minuten über der Grenze · '+within+' im Rahmen · gelbe Linie: Grenze'))
-}
-let current=null
-function limitSteps(events,start){
- const changes=events.filter(r=>['lease confirmed','LPC state'].includes(r[1])).sort((a,b)=>a[0]-b[0])
- const value=(kind,d)=>kind=='lease confirmed'?(d[0]=='release'?null:d[1]):d[1]
- let cap=null
- for(const [ts,kind,d] of changes){
-  if(ts>=start)break
-  const next=value(kind,d)
-  cap=Number.isFinite(next)?next:null}
- const steps=[[start,cap]]
- for(const [ts,kind,d] of changes){
-  if(ts<start)continue
-  if(ts>=start+86400)break
-  const next=value(kind,d),nextCap=Number.isFinite(next)?next:null
-  if(nextCap!==cap){cap=nextCap;steps.push([ts,cap])}}
- return steps
-}
-function dayChart(list,events,start){
- const steps=limitSteps(events,start),power=(store.get(current)||[]).filter(p=>p[0]>=start&&p[0]<start+86400&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Number.isFinite(p[2]))
- const top=Math.max(1,...power.map(p=>p[2]),...steps.map(s=>s[1]||0))*1.1
- const x=t=>(3+594*(t-start)/86400).toFixed(1),y=v=>(80-70*v/top).toFixed(1)
- let band='',upper=[],lower=[],prev
- const close=()=>{if(upper.length>1)band+='M'+upper.join('L')+'L'+lower.reverse().join('L')+'Z';upper=[];lower=[]}
- for(const p of power){
-  if(prev&&p[0]-prev>90)close()
-  upper.push(x(p[0])+','+y(p[2]));lower.push(x(p[0])+','+y(p[1]));prev=p[0]}
- close()
- let line=''
- for(const [ts,cap] of steps)line+=(line?'L':'M')+x(ts)+','+(cap==null?90:y(cap))
- if(steps.length&&steps.at(-1)[0]<start+86400){const last=steps.at(-1)[1];line+='L'+x(start+86400)+','+(last==null?90:y(last))}
- const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
- svg.setAttribute('class','graph');svg.setAttribute('viewBox','0 0 600 90');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true')
- svg.innerHTML='<path d="M0 10H600M0 45H600M0 80H600" stroke="var(--line)" stroke-dasharray="4 5"/><path d="'+band+'" fill="#19a695" fill-opacity=".28"/><path d="'+line+'" stroke="#d99b37" stroke-width="2" fill="none"/>'
+ svg.innerHTML='<path d="M0 10H600M0 45H600M0 80H600" stroke="var(--line)" stroke-dasharray="4 5"/><path d="'+area+'" fill="#19a695" fill-opacity=".28"/><path d="'+line+'" stroke="#d99b37" stroke-width="2" fill="none"/>'
  list.append(svg)
  const capped=steps.some(s=>s[1]!=null)
  const capAt=t=>{let c=null;for(const [ts,v] of steps){if(ts>t)break;c=v}return c}
