@@ -328,9 +328,9 @@ function draw(row){
  const unsafe=control&&(!row.running||!['idle','lease_confirmed'].includes(s.register_4108)||s.register_4108==='lease_confirmed'&&!confirmed)
  const alerts=[]
  if(active&&row.source&&row.running&&!fresh&&row.last)alerts.push('Messung fehlt · seit '+when(row.last))
- if(lpc&&row.running&&(!s.last_heartbeat||!(Date.now()-Date.parse(s.last_heartbeat)<60000)))alerts.push(s.last_heartbeat?'Heartbeat fehlt · seit '+when(Date.parse(s.last_heartbeat)/1000):'Heartbeat fehlt')
+ if(lpc&&row.running&&(!s.last_heartbeat||!(Date.now()-Date.parse(s.last_heartbeat)<60000)))alerts.push(Number.isFinite(Date.parse(s.last_heartbeat))?'Heartbeat fehlt · seit '+when(Date.parse(s.last_heartbeat)/1000):'Heartbeat fehlt')
  if(unsafe)alerts.unshift('Register 4108 unklar · am Regler prüfen')
- if(alerts.length){const bar=add(a,'aside','','alert');bar.setAttribute('role','status');add(bar,'b',alerts.join(' · '))}
+ if(alerts.length){const bar=add(a,'aside','','alert');bar.setAttribute('role','status');add(bar,'b',row.name+' · '+alerts.join(' · '))}
  const top=add(a,'div','','top')
  add(top,'b',row.name)
  const message=!active?'Gestoppt':!row.running?'Prozess inaktiv':unsafe?'Status unklar':!row.source?'Suche läuft':!fresh?'Messwert fehlt':lpc&&!row.connected?'Partner getrennt':'Daten aktuell'

@@ -41,6 +41,7 @@ with tempfile.TemporaryDirectory() as temp:
             assert request(path, {"name": "wp0"})[0] == 403, path
             assert request(path, {"name": "wp0"}, "x" * 43)[0] == 403, path
             assert request(path, {"name": "wp0"}, app.TOKEN, ingress=False)[0] == 403, path
+            assert request(path, "x" * 33000, app.TOKEN)[0] == 400, path
         for i in range(2):
             assert (
                 request("/setup", dict(name=f"wp{i}", port=4712 + i, interface="test0", mode="discover"), app.TOKEN)[0]

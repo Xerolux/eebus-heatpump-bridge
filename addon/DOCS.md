@@ -6,7 +6,7 @@
 
 ## Was zeigt die Übersicht?
 
-Oben stehen die elektrische Leistung, der Zeitpunkt und die Betriebsart. Im lokalen Lesemodus ist keine SHIP-Verbindung nötig. Erst mit zwei frischen Messungen erscheint die Leistungskurve. Sie zeigt bis zu zehn Minuten aus dem geöffneten Browser. Beim Neuladen beginnt sie von vorn. Eine Datenlücke ist kein Messwert von 0 W.
+Oben stehen die elektrische Leistung, der Zeitpunkt und die Betriebsart. Im lokalen Lesemodus ist keine SHIP-Verbindung nötig. Erst mit zwei frischen Messungen erscheint die Leistungskurve. Sie zeigt die Leistung als Band aus Minimum und Maximum je Minute aus dem lokalen Journal, mit einer Umschaltung zwischen der letzten Stunde (Standard) und den letzten 24 Stunden. Nur eine Anlage ohne gespeicherte Messwerte fällt auf das Zehn-Minuten-Diagramm aus dem geöffneten Browser zurück. Eine Datenlücke ist kein Messwert von 0 W.
 
 Unter **Signale und Eingriffe → 14 Tage ansehen** stehen Anfragen, Begrenzungen, Verlängerungen und Freigaben. Der Beobachtungsmodus simuliert Grenzen. Nur Bestätigungen der separaten Steuerschnittstelle zählen als Eingriffe. Unter **Kopplung** stehen die Gerätekennungen. **Technik und Wartung** enthält Zertifikat, Protokoll und die Aktionen für Schlüssel und Stopp.
 
