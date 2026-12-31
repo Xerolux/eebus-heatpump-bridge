@@ -176,6 +176,7 @@ class Gates(unittest.TestCase):
                 conn.close()
 
     def test_source_and_token_gates(self):
+        self.assertEqual(app.INGRESS, "172.30.32.2")
         self.assertEqual(self.request("/", ingress=False)[0], 403)
         self.assertEqual(self.request("/state", ingress=False)[0], 403)
         self.assertIn(app.TOKEN.encode(), self.request("/")[1])
@@ -226,6 +227,16 @@ class Gates(unittest.TestCase):
             self.assertEqual(self.request("/history", {"name": "hist", "since": since}, app.TOKEN)[0], 400)
         self.assertEqual(self.request("/history", {"name": "../x", "since": now}, app.TOKEN)[0], 400)
 
+    def test_history_at_retention_boundary(self):
+        folder = app.ROOT / "edge"
+        folder.mkdir()
+        base = 1_800_000_360
+        journal.sample(folder, 1000, now=base - 86400)
+        with patch.object(app.time, "time", return_value=base + 0.9):
+            status, body = self.request("/history", {"name": "edge", "since": base - 86400}, app.TOKEN)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), {"samples": [[base - 86400, 1000, 1000]]})
+
 
 class Types(unittest.TestCase):
     def test_helpers(self):
@@ -239,6 +250,7 @@ class Types(unittest.TestCase):
         for value in (True, 1.5, "4712 ", "-1", "١٢٣", "123456"):
             with self.assertRaises(ValueError):
                 app.number({"n": value}, "n")
+        with self.assertRaises(ValueError): app.number({}, "n")
         with self.assertRaises(ValueError):
             app.text({"a": 1}, "a", "d")
 

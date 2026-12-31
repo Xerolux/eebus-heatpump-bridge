@@ -112,7 +112,7 @@ function mode(){
 setup.mode.onchange=mode
 mode()
 async function post(path,data){
- const r=await fetch('./'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Bridge-CSRF':token},body:JSON.stringify(data)})
+ const r=await fetch('./'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Bridge-CSRF':token},body:JSON.stringify(data),signal:AbortSignal.timeout(8000)})
  if(!r.ok)throw Error('Eingaben, Schlüssel, Port und Anlagenstatus prüfen. Vor einer Änderung die laufende Instanz stoppen.')
  return r.json()
 }
@@ -126,8 +126,9 @@ function download(text,name,type){const link=document.createElement('a');link.hr
 const cell=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
 function exportJournal(events,name,csv){
  const date=new Date().toISOString().slice(0,10),rows=[...events].sort((a,b)=>a[0]-b[0])
- if(!csv)return download(JSON.stringify(rows),'idm-journal-'+name+'-'+date+'.json','application/json')
- download('timestamp_utc,kind,payload\n'+rows.map(([t,k,d])=>[new Date(t*1000).toISOString(),k,JSON.stringify(d)].map(cell).join(',')).join('\n'),'idm-journal-'+name+'-'+date+'.csv','text/csv')
+ const file='idm-journal-'+name+'-'+date
+ if(!csv)return download(JSON.stringify(rows),file+'.json','application/json')
+ download('timestamp_utc,kind,payload\n'+rows.map(([t,k,d])=>[new Date(t*1000).toISOString(),k,JSON.stringify(d)].map(cell).join(',')).join('\n'),file+'.csv','text/csv')
 }
 let current=null
 function limitSteps(events,start){
@@ -148,6 +149,7 @@ function limitSteps(events,start){
 }
 function dayChart(list,events,start){
  const steps=limitSteps(events,start),power=(store.get(current)||[]).filter(p=>p[0]>=start&&p[0]<start+86400&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Number.isFinite(p[2]))
+ const capped=steps.some(s=>s[1]!=null)
  const top=Math.max(1,...power.map(p=>p[2]),...steps.map(s=>s[1]||0))*1.1
  const x=t=>(3+594*(t-start)/86400).toFixed(1),y=v=>(80-70*v/top).toFixed(1)
  const area=band(power,x,y)
@@ -156,13 +158,13 @@ function dayChart(list,events,start){
  if(steps.length&&steps.at(-1)[0]<start+86400){const last=steps.at(-1)[1];line+='L'+x(start+86400)+','+(last==null?90:y(last))}
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
  svg.setAttribute('class','graph');svg.setAttribute('viewBox','0 0 600 90');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true')
+ if(!capped)line=''
  svg.innerHTML='<path d="M0 10H600M0 45H600M0 80H600" stroke="var(--line)" stroke-dasharray="4 5"/><path d="'+area+'" fill="#19a695" fill-opacity=".28"/><path d="'+line+'" stroke="#d99b37" stroke-width="2" fill="none"/>'
  list.append(svg)
- const capped=steps.some(s=>s[1]!=null)
  const capAt=t=>{let c=null;for(const [ts,v] of steps){if(ts>t)break;c=v}return c}
- let above=0,within=0
- for(const p of power){const c=capAt(p[0]);if(c==null)continue;if(p[2]>c)above++;else within++}
- list.append(node('p',!capped?'Keine Grenze an diesem Tag.':!power.length?'Gelb: Grenze laut Journal. Für diesen Tag liegen keine Leistungsminuten vor.':above+' Minuten über der Grenze · '+within+' im Rahmen · gelbe Linie: Grenze'))
+ let above=0,within=0,none=0
+ for(const p of power){const c=capAt(p[0]);if(c==null){none++;continue}if(p[2]>c)above++;else within++}
+ list.append(node('p',!capped?'Keine Grenze an diesem Tag.':!power.length?'Gelb: Grenze laut Journal. Für diesen Tag liegen keine Leistungsminuten vor.':above+' Minuten über der Grenze · '+within+' im Rahmen · '+none+' ohne Grenze'))
 }
 function review(events,name){
  current=name
@@ -295,7 +297,7 @@ function plot(el,row){
  const rowButtons=add(box,'div','','actions')
  for(const [label,seconds] of [['1 Stunde',3600],['24 Stunden',86400]]){
   const b=add(rowButtons,'button',label,'soft');b.type='button';b.disabled=(ranges.get(row.name)||3600)==seconds
-  b.onclick=()=>{if(seconds==3600)ranges.delete(row.name);else ranges.set(row.name,seconds);update()}}
+  b.onclick=()=>{if(seconds==3600)ranges.delete(row.name);else ranges.set(row.name,seconds);update().catch(()=>{})}}
 }
 function livePlot(el,row){
  const a=plots.get(row.name)||[]
@@ -328,7 +330,7 @@ function draw(row){
  if(active&&row.source&&row.running&&!fresh&&row.last)alerts.push('Messung fehlt · seit '+when(row.last))
  if(lpc&&row.running&&(!s.last_heartbeat||!(Date.now()-Date.parse(s.last_heartbeat)<60000)))alerts.push(s.last_heartbeat?'Heartbeat fehlt · seit '+when(Date.parse(s.last_heartbeat)/1000):'Heartbeat fehlt')
  if(unsafe)alerts.unshift('Register 4108 unklar · am Regler prüfen')
- if(alerts.length){const bar=add(a,'aside','', 'alert');bar.setAttribute('role','status');add(bar,'b',alerts[0])}
+ if(alerts.length){const bar=add(a,'aside','','alert');bar.setAttribute('role','status');add(bar,'b',alerts.join(' · '))}
  const top=add(a,'div','','top')
  add(top,'b',row.name)
  const message=!active?'Gestoppt':!row.running?'Prozess inaktiv':unsafe?'Status unklar':!row.source?'Suche läuft':!fresh?'Messwert fehlt':lpc&&!row.connected?'Partner getrennt':'Daten aktuell'

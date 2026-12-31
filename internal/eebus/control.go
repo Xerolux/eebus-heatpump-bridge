@@ -62,7 +62,7 @@ func (s *lpcServer) request(now time.Time, req uc.LoadLimit) bool {
 func (s *lpcServer) command(op string, now time.Time) bool {
 	if err := s.writer.Command(op, s.held); err != nil {
 		s.fault = true
-		s.log.Error("automatic control blocked until restart; verify register 4108 locally", "operation", op)
+		s.log.Error("automatic control blocked; verify register 4108 locally", "operation", op)
 		return false
 	}
 	s.log.Info("lease confirmed", "operation", op, "watts", s.held)

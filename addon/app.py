@@ -505,7 +505,8 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send_error(503)
                 if self.path == "/history":
                     since = number(data, "since", 12)
-                    if not 0 <= time.time() - since <= journal.SAMPLE_WINDOW:
+                    now = int(time.time())
+                    if not 0 <= now - since <= journal.SAMPLE_WINDOW:
                         raise ValueError
                     try:
                         return self.send(json.dumps(dict(samples=journal.samples(directory(text(data, "name")), since))))

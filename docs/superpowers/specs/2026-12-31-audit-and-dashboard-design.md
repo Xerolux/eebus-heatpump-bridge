@@ -77,7 +77,7 @@ In `write()`, for a solicited write the plan is published to the time series fir
 
 The tag `v0.0.8` already resolves to a regular commit on `main` that carries the 0.0.7 shutdown behaviour, so the add-on is pinned to `refs/tags/v0.0.8` in this change. The pin moves to `v0.0.9` in a follow-up commit once that tag exists, because the pinned hash must name the commit that carries the line itself.
 
-Until step 2 is done, the add-on still builds the old bridge. This is stated in `CHANGELOG.md` under 0.0.9. No tag is pushed as part of this work.
+The 0.0.9 `CHANGELOG.md` entry names this follow-up step. No tag is pushed as part of this work.
 
 ## 5. Python server and tests
 

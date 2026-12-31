@@ -151,7 +151,7 @@ func TestReleaseWhileFaulted(t *testing.T) {
 
 func TestFreshAcceptsSmallClockSkew(t *testing.T) {
 	now := time.Now()
-	for skew, want := range map[time.Duration]bool{4 * time.Second: true, 6 * time.Second: false, -61 * time.Second: false} {
+	for skew, want := range map[time.Duration]bool{4 * time.Second: true, 6 * time.Second: false, -61 * time.Second: false, 5 * time.Second: true, -60 * time.Second: true} {
 		shadow := &plant.Shadow{Observer: &labMeter{state: plant.State{ObservedAt: now.Add(skew), ElectricalPower: 1000}}}
 		_, _ = shadow.ReadState(context.Background())
 		s := &lpcServer{shadow: shadow}
