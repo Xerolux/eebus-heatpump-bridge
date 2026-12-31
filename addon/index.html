@@ -122,6 +122,13 @@ async function action(op,name){
  try{await post(op,{name});$('notice').textContent=op=='rotate'?'Leseschlüssel erneuert.':'Lokalen Status und Freigabe am Regler prüfen.';await update()}catch(e){inform(e)}
 }
 const meterLabels={pv:'PV in W',export:'Netzeinspeisung in W',soc:'Ladestand in %',heater:'Heizstab in W',thor:'AC THOR in W',battery:'Batterieentladung in W',runtime:'Takt in min',dhw_gap:'Warmwasser bis Soll in K',fault:'Summenstörung'}
+function download(text,name,type){const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([text],{type}));link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)}
+const cell=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
+function exportJournal(events,name,csv){
+ const date=new Date().toISOString().slice(0,10),rows=[...events].sort((a,b)=>a[0]-b[0])
+ if(!csv)return download(JSON.stringify(rows),'idm-journal-'+name+'-'+date+'.json','application/json')
+ download('timestamp_utc,kind,payload\n'+rows.map(([t,k,d])=>[new Date(t*1000).toISOString(),k,JSON.stringify(d)].map(cell).join(',')).join('\n'),'idm-journal-'+name+'-'+date+'.csv','text/csv')
+}
 let current=null
 function limitSteps(events,start){
  const changes=events.filter(r=>['lease confirmed','LPC state'].includes(r[1])).sort((a,b)=>a[0]-b[0])
@@ -162,17 +169,13 @@ function review(events,name){
  const box=$('report');box.replaceChildren()
  const close=node('button','Schließen'); close.onclick=()=>{$('journal').close()}
  box.append(close,node('h2','14 Tage im Rückblick · '+name))
- const exp=node('button','Alte Prognosen exportieren')
  const history=events.filter(r=>['forecast','unavailable'].includes(r[1])).sort((a,b)=>a[0]-b[0])
- exp.disabled=!history.length
- exp.onclick=()=>{
- const link=document.createElement('a')
- link.href=URL.createObjectURL(new Blob([JSON.stringify(history)],{type:'application/json'}))
- link.download='idm-forecast.json'
- link.click()
- setTimeout(()=>URL.revokeObjectURL(link.href),1000)
- }
- if(history.length){const legacy=node('details','');legacy.append(node('summary','Alte Wetterdaten'),exp);box.append(legacy)}
+ const exports=node('details','');exports.append(node('summary','Journal exportieren'),node('p','Die Datei enthält private Messwerte und Geräteereignisse. Sicher aufbewahren.'))
+ const json=node('button','Als JSON exportieren'),csv=node('button','Als CSV exportieren')
+ json.onclick=()=>exportJournal(events,name,false);csv.onclick=()=>exportJournal(events,name,true)
+ exports.append(json,' ',csv)
+ if(history.length){const exp=node('button','Alte Prognosen exportieren');exp.onclick=()=>download(JSON.stringify(history),'idm-forecast.json','application/json');exports.append(exp)}
+ box.append(exports)
  const confirmed=events.filter(r=>r[1]=='lease confirmed')
  const stats=node('section','')
  for(const [label,value] of [['LPC-Anfragen',events.filter(r=>r[1]=='LPC decision').length],['Begrenzt',confirmed.filter(r=>r[2][0]=='acquire').length],['Freigegeben',confirmed.filter(r=>r[2][0]=='release').length],['Abgelehnt',events.filter(r=>r[1]=='LPC decision'&&!r[2][0]).length]]){
