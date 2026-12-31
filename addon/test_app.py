@@ -26,6 +26,8 @@ class Lab(unittest.TestCase):
     @patch.object(app, "launch")
     @patch.object(app, "preflight")
     def test_isolation(self, preflight, launch):
+        if os.name == "nt":
+            self.skipTest("requires POSIX private file permissions")
         app.configure(self.fields)
         folder = app.directory("lab")
         self.assertNotIn("experimental_4108", json.loads((folder / "config.json").read_text()))
