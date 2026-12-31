@@ -5,7 +5,7 @@
 - Allow a confirmed release while automatic control is faulted. An acquisition, a renewal and any active limit stay blocked until restart. A withdrawal by the trusted peer is now sent to Home Assistant; a failed release keeps the fault, a confirmed one clears it. This changes the behaviour documented for 0.0.3 to 0.0.8.
 - Close the unsolicited incentive window after one accepted table. Publish the plan before committing a table, so a failed publication no longer leaves a table the peer believes was discarded.
 - Accept five seconds of clock skew before control, matching the observer.
-- Pin the Supervisor app build to release tag `v0.0.8` instead of an unattached commit. The app had shipped a bridge that still sent an early release on local stop, contrary to 0.0.7. Update the pin to `v0.0.9` in a follow-up commit once the tag exists.
+- Pin the Supervisor app build to release tag `v0.0.8` instead of an unattached commit. The app had shipped a bridge that still sent an early release on local stop, contrary to 0.0.7. The pin now points to `v0.0.9`.
 - Compare the CSRF token in constant time, reject mistyped fields with 400 instead of a broken handler, and assert every ingress gate in the smoke test.
 - Keep a 24-hour one-minute power history per plant in the journal and serve it through `/history` behind the existing ingress gates. Show it as a band with a 1 h / 24 h switch, draw the daily limit over it in the 14-day view, keep a sticky warning while a measurement, heartbeat or register state is missing, and export the journal as JSON or CSV.
 - Skip private permission tests on Windows. Heartbeat loss in control mode still keeps the peer's stricter limit; `docs/lpc.md` now says so.
