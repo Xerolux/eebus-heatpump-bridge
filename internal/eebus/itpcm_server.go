@@ -193,6 +193,11 @@ func (s *committedServer) write(cmd model.CmdType) error {
 			return err
 		}
 	}
+	if plan != nil {
+		if planErr := s.series.UpdateData(model.FunctionTypeTimeSeriesListData, plan, nil, nil); planErr != nil {
+			return errors.New(planErr.String())
+		}
+	}
 	if _, err := s.negotiation.AcceptTable(s.now()); err != nil {
 		return err
 	}
@@ -204,11 +209,7 @@ func (s *committedServer) write(cmd model.CmdType) error {
 		IncentiveTable: []model.IncentiveTableType{table},
 	}, nil, nil)
 	if plan != nil {
-		planErr := s.series.UpdateData(model.FunctionTypeTimeSeriesListData, plan, nil, nil)
-		_ = s.negotiation.FinishPlan(s.now(), planErr == nil)
-		if planErr != nil {
-			return errors.New(planErr.String())
-		}
+		_ = s.negotiation.FinishPlan(s.now(), true)
 		slots := powerSlots(plan.TimeSeriesData[0].TimeSeriesSlot)
 		if simulation, ok := s.observer.(interface{ SetSimulationSchedule([]plant.PowerSlot) }); ok {
 			simulation.SetSimulationSchedule(slots)
