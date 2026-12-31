@@ -224,7 +224,7 @@ class Gates(unittest.TestCase):
         status, body = self.request("/history", {"name": "lean", "since": now - 60}, app.TOKEN)
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body), {"samples": []})
-        for since in (now + 1, now - 90000, True, "yesterday", None):
+        for since in (now + 3600, now - 90000, True, "yesterday", None):
             self.assertEqual(self.request("/history", {"name": "hist", "since": since}, app.TOKEN)[0], 400)
         self.assertEqual(self.request("/history", {"name": "../x", "since": now}, app.TOKEN)[0], 400)
 

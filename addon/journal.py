@@ -41,7 +41,7 @@ def prune(folder):
         with closing(sqlite3.connect(folder / "journal.db", timeout=2)) as db, db:
             db.execute(_SAMPLES)
             db.execute(_EVENTS)
-            db.execute("DELETE FROM samples WHERE minute < ?", (int(time.time()) - SAMPLE_WINDOW,))
+            db.execute("DELETE FROM samples WHERE minute <= ?", (int(time.time()) - SAMPLE_WINDOW,))
             db.execute("DELETE FROM events WHERE ts < ?", (int(time.time()) - WINDOW,))
 
 
@@ -72,7 +72,7 @@ def sample(folder, watts, *, now=None):
             "lo=min(lo,excluded.lo), hi=max(hi,excluded.hi), total=total+excluded.total, n=n+1",
             (minute, watts, watts, watts),
         )
-        db.execute("DELETE FROM samples WHERE minute < ?", (now - SAMPLE_WINDOW,))
+        db.execute("DELETE FROM samples WHERE minute <= ?", (now - SAMPLE_WINDOW,))
 
 
 def samples(folder, since):
