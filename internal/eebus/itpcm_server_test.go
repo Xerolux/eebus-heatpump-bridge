@@ -148,6 +148,9 @@ func TestCommittedServerNegotiatesAndPreservesPlanOnUnsolicitedUpdate(t *testing
 	if recordedPlans != 1 {
 		t.Fatalf("recorded %d plans, want 1", recordedPlans)
 	}
+	if s.negotiation.Status(now).TableWritable {
+		t.Fatal("unsolicited write window stayed open after an accepted table")
+	}
 	if sender.acknowledgements != 3 {
 		t.Fatalf("got %d successful write acknowledgements, want 3", sender.acknowledgements)
 	}

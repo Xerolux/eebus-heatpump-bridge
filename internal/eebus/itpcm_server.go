@@ -196,6 +196,8 @@ func (s *committedServer) write(cmd model.CmdType) error {
 	if _, err := s.negotiation.AcceptTable(s.now()); err != nil {
 		return err
 	}
+	// An unsolicited table is accepted once; the next cycle reopens the window.
+	s.negotiation.CloseUnsolicited()
 	s.table = table
 	s.publishDescription(s.now(), true)
 	_ = s.UpdateData(model.FunctionTypeIncentiveTableData, &model.IncentiveTableDataType{
