@@ -75,10 +75,7 @@ In `write()`, for a solicited write the plan is published to the time series fir
 
 `addon/Dockerfile` fetches by `refs/tags/vX.Y.Z` instead of a bare commit and keeps the hash check. Tags are durable references.
 
-This cannot be completed in one commit: the pinned hash must name the commit that carries the line itself. The release has two steps:
-
-1. Merge, then tag the release `v0.0.9`.
-2. Update the pinned tag and hash in `addon/Dockerfile` in a follow-up commit.
+The tag `v0.0.8` already resolves to a regular commit on `main` that carries the 0.0.7 shutdown behaviour, so the add-on is pinned to `refs/tags/v0.0.8` in this change. The pin moves to `v0.0.9` in a follow-up commit once that tag exists, because the pinned hash must name the commit that carries the line itself.
 
 Until step 2 is done, the add-on still builds the old bridge. This is stated in `CHANGELOG.md` under 0.0.9. No tag is pushed as part of this work.
 
