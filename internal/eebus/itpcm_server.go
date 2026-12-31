@@ -209,7 +209,7 @@ func (s *committedServer) write(cmd model.CmdType) error {
 		IncentiveTable: []model.IncentiveTableType{table},
 	}, nil, nil)
 	if plan != nil {
-		_ = s.negotiation.FinishPlan(now, true)
+		_ = s.negotiation.FinishPlan(s.now(), true)
 		slots := powerSlots(plan.TimeSeriesData[0].TimeSeriesSlot)
 		if simulation, ok := s.observer.(interface{ SetSimulationSchedule([]plant.PowerSlot) }); ok {
 			simulation.SetSimulationSchedule(slots)

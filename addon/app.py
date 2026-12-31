@@ -494,7 +494,8 @@ class Handler(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             n = -1
-        if 0 < n <= 32768:
+        # Only the proxy needs a clean 403; other sources may see a reset.
+        if self.client_address[0] == INGRESS and 0 < n <= 32768:
             self.rfile.read(n)
         self.send_error(403)
 
