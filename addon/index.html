@@ -406,7 +406,7 @@ async function update(){
  const kept=new Map([...$('cards').querySelectorAll('aside.alert')].map(n=>[n.textContent,n]))
  $('cards').replaceChildren(...items)
  for(const bar of $('cards').querySelectorAll('aside.alert')){const old=kept.get(bar.textContent);if(old)bar.replaceWith(old)}
- if(id&&$(id)){const next=[...$(id).querySelectorAll(tag)].find(el=>el.textContent===focus.textContent);next?.focus({preventScroll:true})}
+ if(id&&$(id)){const same=[...$(id).querySelectorAll(tag)];const next=same.find(el=>el.textContent===focus.textContent&&!el.disabled)||same.find(el=>!el.disabled);next?.focus({preventScroll:true})}
  if($('notice').dataset.offline){$('notice').textContent='';delete $('notice').dataset.offline}
  $('peers').replaceChildren(...rows.flatMap(row=>row.peers.map(s=>new Option(s,s))))
 }
