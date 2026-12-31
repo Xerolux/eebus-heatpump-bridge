@@ -51,6 +51,14 @@ class Journal(unittest.TestCase):
                 journal.sample(root, 1000 + i % 7, now=base + i * 60)
             self.assertEqual(len(journal.samples(root, 0)), 1440)
 
+    def test_read_without_events(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            journal.sample(root, 1500, now=1_800_000_400)
+            self.assertEqual(journal.read(root, now=1_800_000_400), [])
+            journal.write(root, "unavailable", {}, now=1_800_000_400)
+            self.assertEqual(len(journal.read(root, now=1_800_000_400)), 1)
+
     def test_prune_without_samples(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

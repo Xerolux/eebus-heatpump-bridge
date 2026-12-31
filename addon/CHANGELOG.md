@@ -1,5 +1,6 @@
 ## 0.0.10 · 2026-12-31 · Visible power line
 
+- Fix the 14-day view on a plant that has power readings but no journal event yet. It answered with an error instead of an empty list.
 - Draw a line over the power band on the card and in the daily chart. With one reading per minute, or a steady load, the band between minimum and maximum had no height and the chart looked empty.
 - One caption line for the chart instead of two that ran into each other.
 
