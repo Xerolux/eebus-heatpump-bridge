@@ -75,7 +75,7 @@ In `write()`, for a solicited write the plan is published to the time series fir
 
 `addon/Dockerfile` fetches by `refs/tags/vX.Y.Z` instead of a bare commit and keeps the hash check. Tags are durable references.
 
-The tag `v0.0.8` already resolves to a regular commit on `main` that carries the 0.0.7 shutdown behaviour, so the add-on is pinned to `refs/tags/v0.0.8` in this change. The pin moves to `v0.0.9` in a follow-up commit once that tag exists, because the pinned hash must name the commit that carries the line itself.
+The tag `v0.0.8` already resolves to a regular commit on `main` that carries the 0.0.7 shutdown behaviour, so the add-on is pinned to `refs/tags/v0.0.8` in this change. The pin was moved to `v0.0.9` in a follow-up commit, because the pinned hash must name a commit that already exists.
 
 The 0.0.9 `CHANGELOG.md` entry names this follow-up step. No tag is pushed as part of this work.
 
