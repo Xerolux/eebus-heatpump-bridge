@@ -487,9 +487,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         self.send(UI.read_text().replace("__TOKEN__", TOKEN), "text/html")
 
+    def deny(self):
+        # Drain a small body first: closing a socket with unread data resets the
+        # connection, and the client would never see the 403.
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            n = -1
+        if 0 < n <= 32768:
+            self.rfile.read(n)
+        self.send_error(403)
+
     def do_POST(self):
         if self.client_address[0] != INGRESS or not hmac.compare_digest(self.headers.get("X-Bridge-CSRF", "").encode(), TOKEN.encode()):
-            return self.send_error(403)
+            return self.deny()
         try:
             n = int(self.headers["Content-Length"])
             if not 0 < n <= 32768:
